@@ -95,6 +95,12 @@ class AndroidWorkflowContractTest(unittest.TestCase):
                         self.assertEqual("codeql.yml", path.name)
                         self.assertIn("github.repository == 'lavasecurity/lavasec-android'", source)
                     elif "ubuntu-24.04" in line:
+                        if path.name == "fdroid.yml":
+                            self.assertIn("github.repository == 'lavasecurity/lavasec-android'", source)
+                            self.assertIn("contents: read", source)
+                            self.assertNotIn("write", source)
+                            self.assertNotIn("secrets.", source)
+                            continue
                         self.assertEqual("android-release.yml", path.name)
                         self.assertEqual("runs-on: ubuntu-24.04", line.strip())
                         for job in ("build", "sign_play", "sign_foss", "draft"):
