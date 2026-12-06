@@ -3,6 +3,9 @@ set -euo pipefail
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
+# Give apksigcopier room for its backwards ZIP directory search.
+mkdir assets
+head -c 131072 /dev/urandom > assets/sample.bin
 for code in 1 2; do
   cat > AndroidManifest.xml <<EOF
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
@@ -11,7 +14,7 @@ for code in 1 2; do
     <application android:hasCode="false"/>
 </manifest>
 EOF
-  aapt2 link -I "$ANDROID_HOME/platforms/android-36/android.jar" --manifest AndroidManifest.xml -o "raw-$code.apk"
+  aapt2 link -A assets -I "$ANDROID_HOME/platforms/android-36/android.jar" --manifest AndroidManifest.xml -o "raw-$code.apk"
   zipalign -P 16 4 "raw-$code.apk" "$code.apk"
 done
 export TEMP_PASS
