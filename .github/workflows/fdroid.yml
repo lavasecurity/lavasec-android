@@ -1,0 +1,109 @@
+name: Verify F-Droid rebuild
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/fdroid.yml'
+      - 'release/fdroid/**'
+      - 'ci/test_android_fdroid.py'
+  workflow_run:
+    workflows: ['Android release artifacts']
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published stable tag to verify again
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: >-
+      github.repository == 'lavasecurity/lavasec-android' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.conclusion == 'success'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Validate manual input
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          TAG: ${{ inputs.tag }}
+        run: '[[ "$TAG" =~ ^v[0-9]+[.][0-9]+[.][0-9]+$ ]]'
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || (inputs.tag && format('refs/tags/{0}', inputs.tag)) || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check release identity and fetch published evidence
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          version=$(python3 -c 'from ci.release_policy import release_defaults; print(release_defaults()[0])')
+          tag="v$version"
+          test "${REQUESTED:-$tag}" = "$tag"
+          test "$(git rev-parse "refs/tags/$tag^{commit}")" = "$(git rev-parse HEAD)"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/published" \
+            --pattern "lavasec-foss-$version.apk" --pattern foss-signing-record.json
+          echo "SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)" >> "$GITHUB_ENV"
+      - name: Set up JDK 21
+        uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.8.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3.2.2
+        with:
+          packages: 'platform-tools'
+      - name: Install pinned Android tools
+        run: |
+          set -euo pipefail
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.30.5"
+          command -v apkanalyzer
+          test -x "$ANDROID_SDK_ROOT/build-tools/36.0.0/zipalign"
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - name: Test submission checks
+        run: |
+          set -euo pipefail
+          echo "$ANDROID_HOME/build-tools/36.0.0" >> "$GITHUB_PATH"
+          python3 -m venv "$RUNNER_TEMP/check"
+          "$RUNNER_TEMP/check/bin/pip" install --require-hashes --only-binary=:all: -r release/fdroid/requirements.txt
+          echo "$RUNNER_TEMP/check/bin" >> "$GITHUB_PATH"
+          python3 -m unittest ci.test_android_fdroid
+      - name: Exercise signature comparison with a disposable APK
+        if: github.event_name == 'pull_request'
+        run: bash release/fdroid/test-compare.sh
+      - name: Rebuild from clean public source
+        if: github.event_name != 'pull_request'
+        run: |
+          set -euo pipefail
+          bash scripts/prepare-wireguard-core-android.sh
+          cd android
+          ./gradlew --no-daemon --no-build-cache --max-workers=2 :app:assembleFossRelease
+      - name: Require matching signature and payload
+        if: github.event_name != 'pull_request'
+        env:
+          FINGERPRINT: ${{ vars.FOSS_CERT_SHA256 }}
+        run: |
+          python3 -m release.fdroid.prepare --source "$(git rev-parse HEAD)" \
+            --fingerprint "$FINGERPRINT" --release "$RUNNER_TEMP/published" \
+            --rebuilt android/app/build/outputs/apk/foss/release/app-foss-release-unsigned.apk \
+            --output "$RUNNER_TEMP/metadata"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: github.event_name != 'pull_request'
+        with:
+          name: fdroiddata-review
+          path: ${{ runner.temp }}/metadata/com.lavasec.app.foss.yml
+          if-no-files-found: error
+          retention-days: 7

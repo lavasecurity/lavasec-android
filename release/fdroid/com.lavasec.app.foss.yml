@@ -1,27 +1,45 @@
-# Review template. This is deliberately disabled until a real public source tag,
-# clean reproducible build and accepted upstream/F-Droid signing policy exist.
+# Review template. release/fdroid/prepare.py fills the exact tag, version and
+# signer only after verifying the independent rebuild against a public release.
 Categories:
   - Security
+  - VPN & Proxy
 License: AGPL-3.0-only
 WebSite: https://lavasecurity.app
 SourceCode: https://github.com/lavasecurity/lavasec-android
 IssueTracker: https://github.com/lavasecurity/lavasec-android/issues
+Changelog: https://github.com/lavasecurity/lavasec-android/releases
+
+AutoName: Lava Security
+Summary: Filter DNS requests locally and review blocking activity
+Description: |-
+  Lava uses Android's VPN service for local DNS filtering. Choose filter
+  lists and resolvers, inspect activity and export encrypted local backups.
+  The FOSS edition includes local features without a Play account.
+
 RepoType: git
 Repo: https://github.com/lavasecurity/lavasec-android.git
+Binaries: https://github.com/lavasecurity/lavasec-android/releases/download/v%v/lavasec-foss-%v.apk
 
 Builds:
-  - versionName: 2.2.3
-    versionCode: 202039999
-    disable: Await reviewed public tag, F-Droid toolchain/dependency audit and signing qualification
-    commit: v2.2.3
+  - versionName: '@VERSION@'
+    versionCode: 0
+    disable: Await signed public release and matching rebuild
+    commit: '@COMMIT@'
     subdir: android
     gradle:
       - foss
-    # Native source preparation must be adapted to F-Droid-approved buildserver
-    # packages before enabling this recipe; do not bypass source/binary scanning.
-    prebuild: bash ../scripts/prepare-wireguard-core-android.sh
+    build:
+      - bash ../scripts/build-wireguard-core-android.sh
+      - bash ../scripts/build-doq-core-android.sh
+    ndk: 27.2.12479018
+
+MaintainerNotes: |-
+  Use JDK 21, Node 22, Android SDK 36 with CMake 3.30.5, rustup with
+  Rust 1.94.0 and all four Android targets, and cargo-ndk 3.5.4.
+  Review the resolved native, JavaScript and Gradle licenses and prepare
+  these source-build tools on the buildserver before inclusion.
 
 AutoUpdateMode: None
 UpdateCheckMode: None
-CurrentVersion: 2.2.3
-CurrentVersionCode: 202039999
+CurrentVersion: '@VERSION@'
+CurrentVersionCode: 0
