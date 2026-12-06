@@ -15,7 +15,15 @@ for code in 1 2; do
 </manifest>
 EOF
   aapt2 link -A assets -I "$ANDROID_HOME/platforms/android-36/android.jar" --manifest AndroidManifest.xml -o "raw-$code.apk"
-  zipalign -P 16 4 "raw-$code.apk" "$code.apk"
+  # aapt2 alone can emit its central directory in a different order from
+  # the local entries. Package the resources before alignment, as Gradle does.
+  python3 - "$code" <<'PY'
+import sys, zipfile
+with zipfile.ZipFile(f"raw-{sys.argv[1]}.apk") as raw, zipfile.ZipFile("packaged.apk", "w") as out:
+    for name in sorted(raw.namelist()):
+        out.writestr(name, raw.read(name))
+PY
+  zipalign -P 16 4 packaged.apk "$code.apk"
 done
 export TEMP_PASS
 TEMP_PASS=$(openssl rand -hex 20)
