@@ -99,7 +99,7 @@ def sign(apk, output, tag, certificate, source):
         with key.open("xb") as stream:
             key.chmod(0o600)
             stream.write(store)
-        tool("apksigner", "sign", "--ks", key, "--ks-key-alias", "lava-foss",
+        tool("apksigner", "sign", "--alignment-preserved", "true", "--ks", key, "--ks-key-alias", "lava-foss",
              "--ks-pass", "env:FOSS_PASSWORD", "--v1-signing-enabled", "false",
              "--v4-signing-enabled", "false", "--out", signed, apk, password=True)
     record = verify(apk, signed, tag, certificate, source)
