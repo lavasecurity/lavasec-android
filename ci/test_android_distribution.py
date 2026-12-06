@@ -1,3 +1,6 @@
+import hashlib
+import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -19,6 +22,21 @@ class DistributionTests(unittest.TestCase):
         for invalid in ("v1.0.999", f"v{version}-rc0", f"v{version}-rc9999"):
             with self.assertRaises(ValueError):
                 foss.coordinates(invalid)
+
+    def test_tag_signing_requires_reviewed_key_and_correct_repository(self):
+        tag = "v" + release_defaults()[0]
+        cert = "a" * 64
+        pins = dict(certificateSha256=cert, storeSha256=hashlib.sha256(b"key").hexdigest())
+        with patch.dict(os.environ, GITHUB_REPOSITORY="lavasecurity/lavasec-android",
+                        GITHUB_REF="refs/tags/" + tag):
+            with patch.object(foss, "derive_release", return_value={"repository": "lavasecurity/lavasec-android"}), \
+                    patch.object(Path, "read_text", return_value=json.dumps(pins)):
+                foss.require_identity(tag, cert, b"key")
+                for invalid in [(tag, cert, b"other"), (tag, "b" * 64, b"key"), ("v0.0.0", cert, b"key")]:
+                    with self.assertRaises(ValueError):
+                        foss.require_identity(*invalid)
+            with self.assertRaisesRegex(ValueError, "channel"):
+                foss.require_identity(tag + "-rc1", cert, b"key")
 
     def test_release_inventory_and_draft_digest_readback(self):
         version, code = release_defaults()

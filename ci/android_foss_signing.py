@@ -11,7 +11,7 @@ import tempfile
 import zipfile
 
 from ci import android_release_artifacts as build
-from ci.release_policy import release_defaults, version_code
+from ci.release_policy import derive_release, release_defaults, version_code
 
 
 def coordinates(tag):
@@ -72,13 +72,33 @@ def verify(apk, signed, tag, certificate, source):
             "unsignedSha256": build.digest(apk), "sha256": build.digest(signed), "file": signed.name}
 
 
+def require_identity(tag, certificate, store):
+    channel = "internal" if "-rc" in tag else "external"
+    if os.environ.get("GITHUB_REPOSITORY") != derive_release(channel)["repository"]:
+        raise ValueError("signing channel differs from repository")
+    ref = os.environ.get("GITHUB_REF", "")
+    if ref.startswith("refs/tags/"):
+        path = "android/foss-qa-signing.json" if channel == "internal" else "android-foss-signing.json"
+        pins = json.loads((Path("release") / path).read_text())
+        if (ref != "refs/tags/" + tag or not re.fullmatch("[a-f0-9]{64}", certificate)
+                or pins["certificateSha256"] != certificate
+                or pins["storeSha256"] != hashlib.sha256(store).hexdigest()):
+            raise ValueError("FOSS signing identity differs from reviewed policy")
+    elif not (ref.startswith("refs/pull/") or ref == "refs/heads/main"):
+        raise ValueError("unexpected signing ref")
+
+
 def sign(apk, output, tag, certificate, source):
+    store = base64.b64decode(os.environ["FOSS_KEYSTORE_BASE64"], validate=True)
+    require_identity(tag, certificate, store)
     check_input(apk, tag)
     output.mkdir()
     signed = output / f"lavasec-foss-{tag[1:]}.apk"
     with tempfile.TemporaryDirectory() as temp:
         key = Path(temp) / "signer.p12"
-        key.write_bytes(base64.b64decode(os.environ["FOSS_KEYSTORE_BASE64"], validate=True))
+        with key.open("xb") as stream:
+            key.chmod(0o600)
+            stream.write(store)
         tool("apksigner", "sign", "--ks", key, "--ks-key-alias", "lava-foss",
              "--ks-pass", "env:FOSS_PASSWORD", "--v1-signing-enabled", "false",
              "--v4-signing-enabled", "false", "--out", signed, apk, password=True)

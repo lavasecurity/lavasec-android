@@ -19,6 +19,7 @@ on:
       - 'ci/release_policy.py'
       - 'release/android-version.properties'
       - 'release/android-play-signing.json'
+      - 'release/android-foss-signing.json'
       - 'release/release-policy.json'
 
 permissions:

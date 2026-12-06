@@ -72,7 +72,10 @@ require maintainer approval. Store a dedicated, backed-up PKCS12 signing
 identity with alias `lava-foss` and one password for both key and store.
 Set environment secrets `FOSS_KEYSTORE_BASE64` (single line) and
 `FOSS_PASSWORD`, and variable `FOSS_CERT_SHA256` (lowercase SHA-256 of
-the DER certificate). Keep this identity separate from Play and QA.
+the DER certificate). Before the first tag, replace the null pins in
+`release/android-foss-signing.json` through a reviewed PR with the lowercase SHA-256 digests
+of the DER certificate and raw PKCS12 file respectively. Tag signing fails
+closed until both match. Never commit the keystore. Keep this identity separate from Play and QA.
 The installable file is `lavasec-foss-<version>.apk`. Verify its signature
 with `apksigner verify --print-certs` and compare it with the published
 fingerprint. Preserve the signer for all updates.
