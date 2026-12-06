@@ -2,9 +2,10 @@
 
 **Android release artifacts** builds a universal FOSS APK for
 `com.lavasec.app.foss` and a Google Play AAB for `com.lavasec.app`.
-The build is credential-free. A separate protected job signs only the Play AAB
-with the existing upload key; the FOSS APK stays unsigned for qualification.
-This workflow does not upload to either store or access a private repository.
+The credential-free build feeds independent Play and FOSS signing jobs. A
+stable tag publishes the verified APK, Play upload bundle, checksums and
+receipts to GitHub after approval. Play testing and F-Droid admission are
+separate from GitHub publication.
 
 Every job uses the standard GitHub-hosted `ubuntu-24.04` runner in this public
 repository. These are the [free standard public-repository runners](https://docs.github.com/en/actions/how-tos/write-workflows/choose-where-workflows-run/choose-the-runner-for-a-job).
@@ -56,18 +57,25 @@ validation; PRs cannot enter signing or prepare a GitHub Release.
 3. The workflow tests and lints both editions, builds from source, verifies both
    release bundles, and checks the actual FOSS APK's package/version, release
    flags, 16 KB ZIP alignment and payload against the audited FOSS bundle.
-4. Approve the protected signing deployment after reviewing its source and build.
-   The job signs the Play AAB and verifies its signature, certificate and payload.
-5. A separate job verifies the exact signed distribution archive and prepares an
-   **unpublished draft GitHub Release** with the files above.
+4. Review the source and approve the Play and FOSS environments separately.
+   The final job verifies both signatures and compares APK contents with the
+   audited build. The Play AAB is the input for external testing.
+5. The tag job stages the signed files and receipts as a draft, checks every
+   remote asset digest, rechecks the source tag and publishes the release.
+   Existing releases are never overwritten. Inspect partial drafts and
+   compare their checksums before recovering an interrupted publication.
 
-Build and signing jobs have read-only repository access. Only the tag-only draft
-job has release-writing permission, and it receives no signing secrets. Signing
-and draft jobs run neither Gradle/npm nor code from the downloaded artifacts.
-Existing releases and assets are never overwritten. Retry all jobs for a failed
-signing/draft handoff so artifact attempt identities remain consistent; inspect
-any partially created draft first. Use a manual `main` run for another inspection
-build instead of moving a tag or replacing versioned bytes.
+## Stable FOSS signer
+
+Before tagging, restrict `foss-release-signing` to reviewed stable tags and
+require maintainer approval. Store a dedicated, backed-up PKCS12 signing
+identity with alias `lava-foss` and one password for both key and store.
+Set environment secrets `FOSS_KEYSTORE_BASE64` (single line) and
+`FOSS_PASSWORD`, and variable `FOSS_CERT_SHA256` (lowercase SHA-256 of
+the DER certificate). Keep this identity separate from Play and QA.
+The installable file is `lavasec-foss-<version>.apk`. Verify its signature
+with `apksigner verify --print-certs` and compare it with the published
+fingerprint. Preserve the signer for all updates.
 
 ## Protected Play signing
 
@@ -93,16 +101,7 @@ store upload permissions are configured for this job.
 
 ## F-Droid and store delivery
 
-The FOSS APK remains unsigned and cannot be installed as distributed here.
-
-F-Droid normally [builds applications from source](https://f-droid.org/docs/Building_Applications/).
-This APK is a qualification/reproducibility input. Upstream-signed F-Droid distribution also
-needs a [reproducible rebuild and accepted signing metadata](https://f-droid.org/docs/Reproducible_Builds/).
-The review template in `release/fdroid/com.lavasec.app.foss.yml` remains disabled
-until its buildserver inputs, dependency review and signing strategy are qualified.
-
-The Play AAB is signed with the upload key for Play Console submission; Google
-Play App Signing handles the APKs delivered to users. Publishing the draft,
-Google Play upload and F-Droid admission remain separate release actions.
-See [editions and distribution](android-distribution.md) for channel acceptance
-and signing ownership.
+The signed FOSS APK and public tag allow independent rebuilds. Official
+F-Droid inclusion requires a reviewed recipe and matching rebuild. The
+Play upload bundle is available for a separately approved testing-track
+upload. Production is a separate Play Console decision.

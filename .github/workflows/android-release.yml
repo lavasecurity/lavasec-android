@@ -8,6 +8,9 @@ on:
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     paths:
       - '.github/workflows/android-release.yml'
+      - 'ci/android_foss_signing.py'
+      - 'ci/android_distribution.py'
+      - 'ci/test_android_distribution.py'
       - 'ci/android_release_artifacts.py'
       - 'ci/test_android_release_artifacts.py'
       - 'ci/android_play_signing.py'
@@ -76,7 +79,7 @@ jobs:
         uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
       - name: Verify release contracts and source foundation
         run: |
-          python3 -m unittest ci.test_android_release_artifacts ci.test_android_play_signing ci.test_android_release_policy -v
+          python3 -m unittest ci.test_android_distribution ci.test_android_release_artifacts ci.test_android_play_signing ci.test_android_release_policy -v
           scripts/verify-android-foundation
       - name: Build native engines from the tagged source
         env:
@@ -114,6 +117,23 @@ jobs:
             --zipalign "$ANDROID_SDK_ROOT/build-tools/36.0.0/zipalign" \
             --dependencies "$RUNNER_TEMP/foss-dependencies.txt" \
             --output "$RUNNER_TEMP/release-assets"
+      - name: Verify installable FOSS signing with a disposable PR key
+        if: ${{ github.event_name == 'pull_request' }}
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          export FOSS_PASSWORD FOSS_KEYSTORE_BASE64 FOSS_CERT_SHA256
+          FOSS_PASSWORD=$(openssl rand -hex 20)
+          keytool -genkeypair -alias lava-foss -keyalg RSA -keysize 2048 -validity 1 \
+            -keystore "$work/test.p12" -storepass:env FOSS_PASSWORD -dname 'CN=Disposable test'
+          FOSS_CERT_SHA256=$(keytool -exportcert -alias lava-foss -keystore "$work/test.p12" \
+            -storepass:env FOSS_PASSWORD | sha256sum | cut -d' ' -f1)
+          FOSS_KEYSTORE_BASE64=$(base64 -w0 "$work/test.p12")
+          version=$(sed -n 's/^versionName=//p' release/android-version.properties)
+          python3 -m ci.android_foss_signing "$RUNNER_TEMP/release-assets/"*-unsigned.apk \
+            "$work/signed" --tag "v$version" --source "$GITHUB_SHA"
+          (cd "$work/signed" && sha256sum -c SHA256SUMS)
       - name: Retain failed test and lint diagnostics
         if: ${{ failure() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -211,9 +231,80 @@ jobs:
         run: |
           echo 'Play AAB signed with the existing upload key; FOSS APK remains unsigned. The package includes the original unsigned build, upload-signed AAB, signing record and PLAY-SIGNED-SHA256SUMS. No store upload performed.' >> "$GITHUB_STEP_SUMMARY"
 
+  sign_foss:
+    name: Sign stable FOSS APK
+    needs: build
+    if: ${{ github.repository == 'lavasecurity/lavasec-android' && github.event_name == 'push' && needs.build.outputs.mode == 'tag' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: foss-release-signing
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      artifact_id: ${{ steps.artifacts.outputs.artifact-id }}
+      certificate: ${{ vars.FOSS_CERT_SHA256 }}
+    steps:
+      - name: Check out trusted signing verifier
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up JDK 21
+        uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.8.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+        with:
+          packages: 'platform-tools'
+      - run: sdkmanager "build-tools;36.0.0"
+      - name: Verify the exact unsigned build before signing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}
+          ARTIFACT_DIGEST: ${{ needs.build.outputs.artifact_digest }}
+        run: |
+          set -euo pipefail
+          [[ "$ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID" > "$RUNNER_TEMP/artifact-metadata.json"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          artifact = json.loads((Path(os.environ['RUNNER_TEMP']) / 'artifact-metadata.json').read_text())
+          assert not artifact['expired']
+          assert artifact['workflow_run']['id'] == int(os.environ['GITHUB_RUN_ID'])
+          assert artifact['workflow_run']['head_sha'] == os.environ['GITHUB_SHA']
+          assert artifact['name'] == f"android-release-unsigned-{os.environ['GITHUB_RUN_ID']}-{os.environ['GITHUB_RUN_ATTEMPT']}"
+          PY
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > "$RUNNER_TEMP/unsigned-release.zip"
+          python3 -m ci.android_play_signing unpack-build \
+            --archive "$RUNNER_TEMP/unsigned-release.zip" --digest "$ARTIFACT_DIGEST" \
+            --output "$RUNNER_TEMP/verified-unsigned-release"
+
+      - name: Sign the verified APK with the stable FOSS identity
+        env:
+          FOSS_KEYSTORE_BASE64: ${{ secrets.FOSS_KEYSTORE_BASE64 }}
+          FOSS_PASSWORD: ${{ secrets.FOSS_PASSWORD }}
+          FOSS_CERT_SHA256: ${{ vars.FOSS_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          python3 -m ci.android_foss_signing "$RUNNER_TEMP/verified-unsigned-release/"*-unsigned.apk \
+            "$RUNNER_TEMP/foss-signed" --tag "$GITHUB_REF_NAME" --source "$GITHUB_SHA"
+      - name: Upload signed FOSS APK and verification record
+        id: artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: android-release-foss-signed-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/foss-signed/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
   draft:
-    name: Prepare draft GitHub Release
-    needs: [build, sign_play]
+    name: Verify and publish the stable GitHub Release
+    needs: [build, sign_play, sign_foss]
     if: ${{ github.repository == 'lavasecurity/lavasec-android' && github.event_name == 'push' && needs.build.outputs.mode == 'tag' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -254,6 +345,19 @@ jobs:
           python3 -m ci.android_play_signing unpack-signed \
             --archive "$RUNNER_TEMP/release-assets.zip" --digest "$ARTIFACT_DIGEST" \
             --output "$RUNNER_TEMP/verified-release-assets"
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+        with:
+          packages: 'platform-tools'
+      - run: sdkmanager "build-tools;36.0.0"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          artifact-ids: ${{ needs.sign_foss.outputs.artifact_id }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/foss-signed
+      - name: Recheck both signatures and prepare the public inventory
+        env:
+          FOSS_CERT_SHA256: ${{ needs.sign_foss.outputs.certificate }}
+        run: python3 -m ci.android_distribution
       - name: Create a new draft without replacing existing assets
         env:
           GH_TOKEN: ${{ github.token }}
@@ -261,24 +365,29 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          VERSION_NAME="${RELEASE_TAG#v}"
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha)" = "$SOURCE_SHA"
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo '::error::A release already exists for this tag; inspect it without overwriting assets.'
+            echo '::error::This tag already has a release. Inspect it before recovery.'
             exit 1
           fi
-          cat > "$RUNNER_TEMP/release-notes.md" <<EOF
-          Play-signed distribution build for Lava Security $VERSION_NAME.
-
-          - FOSS APK: com.lavasec.app.foss (all four supported ABIs), unsigned for qualification.
-          - Play AAB: use the upload-signed.aab file for com.lavasec.app, signed with the existing upload key.
-          - Source: $SOURCE_SHA
-          - The original unsigned Play AAB is retained as signing evidence.
-          - F-Droid rebuild, signing and repository admission are separate steps.
-
-          Verify PLAY-SIGNED-SHA256SUMS and play-signing-record.json. This draft does not publish to either store.
-          EOF
-          gh release create "$RELEASE_TAG" "$RUNNER_TEMP/verified-release-assets/"* \
+          gh release create "$RELEASE_TAG" "$RUNNER_TEMP/distribution/"* \
             --repo "$GITHUB_REPOSITORY" --verify-tag --target "$SOURCE_SHA" \
-            --draft --latest=false --title "Lava Security $VERSION_NAME — Play-signed build" \
+            --draft --latest=false --title "Lava Security ${RELEASE_TAG#v}" \
             --notes-file "$RUNNER_TEMP/release-notes.md"
+      - name: Publish only after all draft assets match
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          id=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json databaseId --jq .databaseId)
+          [[ "$id" =~ ^[1-9][0-9]*$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/releases/$id" > "$RUNNER_TEMP/draft.json"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          from ci.android_distribution import verify_remote
+          temp = Path(os.environ["RUNNER_TEMP"])
+          verify_remote(temp / "distribution", json.loads((temp / "draft.json").read_bytes()), os.environ["GITHUB_REF_NAME"])
+          PY
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)" = "$GITHUB_SHA"
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -F draft=false --jq .html_url

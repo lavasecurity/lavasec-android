@@ -280,7 +280,7 @@ class AndroidReleaseArtifactsTest(unittest.TestCase):
 class AndroidReleaseWorkflowTest(unittest.TestCase):
     def test_all_release_jobs_use_standard_github_runners_and_build_is_unprivileged(self):
         source = (ROOT / ".github/workflows/android-release.yml").read_text()
-        self.assertEqual(["ubuntu-24.04"] * 3, re.findall(r"runs-on: (.+)", source))
+        self.assertEqual(["ubuntu-24.04"] * 4, re.findall(r"runs-on: (.+)", source))
         build, protected = source.split("\n  sign_play:", 1)
         signer, draft = protected.split("\n  draft:", 1)
         for forbidden in ("secrets.", "environment:", "id-token:", "contents: write", "gh release create"):
@@ -304,7 +304,7 @@ class AndroidReleaseWorkflowTest(unittest.TestCase):
         self.assertIn("RELEASE_TAG: ${{ github.ref_name }}", draft)
         self.assertNotIn("needs.build.outputs.source_sha", draft)
         self.assertNotIn("needs.build.outputs.tag", draft)
-        self.assertIn("needs: [build, sign_play]", draft)
+        self.assertIn("needs: [build, sign_play, sign_foss]", draft)
         self.assertIn("needs.sign_play.outputs.artifact_digest", draft)
         self.assertNotIn("secrets.", draft)
         self.assertLess(draft.index("android_play_signing unpack-signed"), draft.index("gh release create"))
@@ -315,11 +315,12 @@ class AndroidReleaseWorkflowTest(unittest.TestCase):
 
     def test_actual_draft_script_never_publishes_or_replaces_a_release(self):
         source = (ROOT / ".github/workflows/android-release.yml").read_text()
-        script = textwrap.dedent(source.split("- name: Create a new draft without replacing existing assets", 1)[1].split("run: |", 1)[1])
+        script = textwrap.dedent(source.split("- name: Create a new draft without replacing existing assets", 1)[1]
+                                 .split("run: |", 1)[1].split("      - name: Publish only", 1)[0])
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / "verified-release-assets").mkdir()
-            (root / "verified-release-assets/SHA256SUMS").write_text("fixture")
+            (root / "distribution").mkdir()
+            (root / "distribution/SHA256SUMS").write_text("fixture")
             command = root / "gh"
             command.write_text("#!/usr/bin/env python3\n" + textwrap.dedent('''\
                 import json, os, sys
