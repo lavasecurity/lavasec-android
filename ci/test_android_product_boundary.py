@@ -6,6 +6,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from ci.foundation_verifier import run_foundation_verifier
+
 
 ROOT = Path(__file__).resolve().parents[1]
 PRODUCT = ROOT / "android" / "product"
@@ -523,17 +525,7 @@ class AndroidProductBoundaryTest(unittest.TestCase):
         return fixture
 
     def run_verifier(self, root: Path) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(
-            [
-                str(ROOT / "scripts" / "verify-android-foundation"),
-                "--root",
-                str(root),
-            ],
-            cwd=ROOT,
-            check=False,
-            capture_output=True,
-            text=True,
-        )
+        return run_foundation_verifier(root)
 
 
 if __name__ == "__main__":

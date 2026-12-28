@@ -124,19 +124,8 @@ jobs:
       - name: Verify source contracts
         if: ${{ needs.changes.outputs.docs_only != 'true' }}
         run: |
-          python3 - <<'PY_DISCOVERY'
-          import sys
-          import unittest
-          loader = unittest.TestLoader()
-          suite = loader.discover("ci", pattern="test_*.py")
-          if loader.errors:
-              for error in loader.errors:
-                  print(error, file=sys.stderr)
-              raise SystemExit(1)
-          print(f"Source discovery: {suite.countTestCases()} cases; no import failures")
-          PY_DISCOVERY
           node --test scripts/test-sync-filter-catalog.mjs
-          python3 -m unittest discover -s ci -p 'test_*.py' -v
+          python3 ci/run_source_contracts.py
           scripts/verify-android-foundation
       - name: Report documentation scope
         if: ${{ needs.changes.outputs.docs_only == 'true' }}
@@ -184,7 +173,8 @@ jobs:
 
   unit-tests:
     name: Android Unit Tests
-    needs: [changes, repo-checks]
+    # Runs beside Repo Checks. Android build still requires every tier to pass.
+    needs: changes
     if: ${{ !cancelled() && github.event.pull_request.draft != true }}
     runs-on: ${{ (github.repository == 'lavasecurity/lavasec-android-internal' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]'))) && 'ubicloud-standard-4' || 'ubuntu-latest' }}
     timeout-minutes: 35
@@ -192,9 +182,11 @@ jobs:
       - name: Require successful input classification
         if: ${{ needs.changes.result != 'success' }}
         run: exit 1
-      - name: Require repository checks
-        if: ${{ needs.repo-checks.result != 'success' }}
-        run: exit 1
+      - name: Require a trusted internal branch
+        if: ${{ github.repository == 'lavasecurity/lavasec-android-internal' && github.event_name == 'pull_request' && (github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login == 'dependabot[bot]') }}
+        run: |
+          echo '::error::Internal validation requires a reviewed branch in this repository.'
+          exit 1
       - name: Check out source
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
@@ -251,16 +243,13 @@ jobs:
 
   app-compile:
     name: App compile (Debug, no release signing)
-    needs: [changes, repo-checks, lava-ui]
+    needs: changes
     if: ${{ !cancelled() && github.event.pull_request.draft != true && github.repository == 'lavasecurity/lavasec-android-internal' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]')) }}
     runs-on: ${{ (needs.changes.outputs.docs_only == 'true' || needs.changes.outputs.native_required == 'false') && 'ubicloud-standard-2' || 'ubicloud-standard-4' }}
     timeout-minutes: 45
     steps:
       - name: Require successful input classification
         if: ${{ needs.changes.result != 'success' }}
-        run: exit 1
-      - name: Require repository and UI checks
-        if: ${{ needs.repo-checks.result != 'success' || needs.lava-ui.result != 'success' }}
         run: exit 1
       - name: Check out source
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
@@ -307,16 +296,50 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: android/react-native/package-lock.json
-      - name: Build the WireGuard engine into jniLibs
+      - name: Reuse engines built from exactly these sources
+        id: engines
         if: ${{ needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.native_required != 'false' }}
+        # The key covers every engine input: sources, lockfiles, the Rust pin and the scripts that
+        # pin the NDK. Any change builds from source again. Published files never use this cache:
+        # android-release.yml, tag-release.yml and fdroid.yml always build the engines.
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: android/vpn/src/main/jniLibs
+          key: android-engines-${{ runner.os }}-${{ hashFiles('ThirdParty/doq-core/**', 'ThirdParty/wireguard-core/**', 'scripts/prepare-wireguard-core-android.sh', 'scripts/build-wireguard-core-android.sh', 'scripts/build-doq-core-android.sh') }}
+      - name: Build the WireGuard engine into jniLibs
+        if: ${{ needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.native_required != 'false' && steps.engines.outputs.cache-hit != 'true' }}
         # Owned runs only: a fork PR must not execute PR-authored build scripts, and the
         # engine's own workflow already proves the cross-compile. `github.repository` is the
         # BASE repo on a pull_request, so the fork test must compare the head repo explicitly.
         run: bash scripts/prepare-wireguard-core-android.sh
+      - name: Install the C++ compiler cache
+        if: ${{ needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.native_required != 'false' }}
+        run: sudo apt-get install -y -qq ccache || { sudo apt-get update -qq && sudo apt-get install -y -qq ccache; }
+      - name: Restore the C++ compiler cache
+        if: ${{ needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.native_required != 'false' }}
+        # Gradle never caches CMake output, so all four ABIs compiled from scratch in each run.
+        # ccache still hashes every source, header, flag and compiler, so a stale hit cannot
+        # hide a compile error.
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: android-ccache-debug-${{ runner.os }}-${{ hashFiles('android/react-native/package-lock.json', 'android/react-native/scripts/apply-*.mjs', 'android/react-native/canonical/specs/**', 'android/app/src/main/jni/**', 'android/app/build.gradle.kts', 'android/build.gradle.kts', 'android/gradle/libs.versions.toml') }}
+          restore-keys: android-ccache-debug-${{ runner.os }}-
       - name: Compile and lint both Debug editions
         if: ${{ needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.native_required != 'false' }}
         working-directory: android
-        run: ./gradlew --no-daemon --max-workers=2 --stacktrace "-PlavaDebugKeystore=$HOME/.android/debug.keystore" lintDebug :app:lintPlayDebug :app:lintFossDebug :app:assemblePlayDebug :app:assembleFossDebug :vpn:assembleDebugAndroidTest :app:assemblePlayDebugAndroidTest
+        env:
+          CCACHE_DIR: ${{ runner.temp }}/ccache
+          CCACHE_MAXSIZE: 1G
+          CCACHE_COMPILERCHECK: content
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+        run: ./gradlew --no-daemon --stacktrace "-PlavaDebugKeystore=$HOME/.android/debug.keystore" lintDebug :app:lintPlayDebug :app:lintFossDebug :app:assemblePlayDebug :app:assembleFossDebug :vpn:assembleDebugAndroidTest :app:assemblePlayDebugAndroidTest
+      - name: Report C++ compiler cache use
+        if: ${{ needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.native_required != 'false' }}
+        env:
+          CCACHE_DIR: ${{ runner.temp }}/ccache
+        run: ccache --show-stats
       - name: Report native build scope
         if: ${{ needs.changes.outputs.docs_only == 'true' || needs.changes.outputs.native_required == 'false' }}
         run: echo 'Native inputs unchanged; repository and UI validation passed.' >> "$GITHUB_STEP_SUMMARY"
@@ -388,18 +411,49 @@ jobs:
           cache: npm
           cache-dependency-path: android/react-native/package-lock.json
 
-      - name: Build the WireGuard engine into jniLibs
+      - name: Reuse engines built from exactly these sources
+        id: engines
         if: ${{ needs.changes.outputs.full_build != 'false' }}
+        # Same exact-input key as App compile; see the comment there.
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: android/vpn/src/main/jniLibs
+          key: android-engines-${{ runner.os }}-${{ hashFiles('ThirdParty/doq-core/**', 'ThirdParty/wireguard-core/**', 'scripts/prepare-wireguard-core-android.sh', 'scripts/build-wireguard-core-android.sh', 'scripts/build-doq-core-android.sh') }}
+      - name: Build the WireGuard engine into jniLibs
+        if: ${{ needs.changes.outputs.full_build != 'false' && steps.engines.outputs.cache-hit != 'true' }}
         # Public/fork builds use isolated hosted runners without production credentials.
         # Build the checked-out engines before packaging either app edition.
         run: bash scripts/prepare-wireguard-core-android.sh
 
+      - name: Install the C++ compiler cache
+        if: ${{ needs.changes.outputs.full_build != 'false' }}
+        run: sudo apt-get install -y -qq ccache || { sudo apt-get update -qq && sudo apt-get install -y -qq ccache; }
+      - name: Restore the C++ compiler cache
+        if: ${{ needs.changes.outputs.full_build != 'false' }}
+        # Debug and Release objects, so this is separate from the App compile cache.
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: android-ccache-full-${{ runner.os }}-${{ hashFiles('android/react-native/package-lock.json', 'android/react-native/scripts/apply-*.mjs', 'android/react-native/canonical/specs/**', 'android/app/src/main/jni/**', 'android/app/build.gradle.kts', 'android/build.gradle.kts', 'android/gradle/libs.versions.toml') }}
+          restore-keys: android-ccache-full-${{ runner.os }}-
       - name: Verify and build
         if: ${{ needs.changes.outputs.full_build != 'false' }}
+        env:
+          CCACHE_DIR: ${{ runner.temp }}/ccache
+          CCACHE_MAXSIZE: 2G
+          CCACHE_COMPILERCHECK: content
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
         run: |
           set -euo pipefail
           cd android
           ./gradlew --no-daemon --stacktrace "-PlavaDebugKeystore=$HOME/.android/debug.keystore" lintDebug :vpn:assembleDebugAndroidTest :app:assemblePlayDebugAndroidTest :app:lintPlayDebug :app:lintFossDebug :app:assemblePlayDebug :app:assembleFossDebug :app:bundlePlayRelease :app:assemblePlayRelease :app:bundleFossRelease :app:assembleFossRelease :app:dependencies --configuration fossReleaseRuntimeClasspath | tee "$RUNNER_TEMP/foss-dependencies.txt"
+
+      - name: Report C++ compiler cache use
+        if: ${{ needs.changes.outputs.full_build != 'false' }}
+        env:
+          CCACHE_DIR: ${{ runner.temp }}/ccache
+        run: ccache --show-stats
 
       - name: Verify packaged runtime assets
         if: ${{ needs.changes.outputs.full_build != 'false' }}

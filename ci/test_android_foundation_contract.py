@@ -9,8 +9,12 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from ci.foundation_verifier import run_foundation_verifier
+
 ROOT = Path(__file__).resolve().parents[1]
 CONTRACT_PATH = ROOT / "contracts" / "android-foundation.json"
+# Only stops a hang. A cold cache alone has taken about 190 seconds in CI.
+GRADLE_HANG_SECONDS = 600
 
 
 class AndroidFoundationContractTest(unittest.TestCase):
@@ -40,13 +44,7 @@ class AndroidFoundationContractTest(unittest.TestCase):
         return fixture
 
     def run_verifier(self, root: Path) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(
-            [str(ROOT / "scripts" / "verify-android-foundation"), "--root", str(root)],
-            cwd=ROOT,
-            check=False,
-            capture_output=True,
-            text=True,
-        )
+        return run_foundation_verifier(root)
 
     def run_presentation_dependency_configuration(
         self,
@@ -69,7 +67,7 @@ class AndroidFoundationContractTest(unittest.TestCase):
             check=False,
             capture_output=True,
             text=True,
-            timeout=240,
+            timeout=GRADLE_HANG_SECONDS,
         )
 
     def run_app_compile(self, root: Path) -> subprocess.CompletedProcess[str]:
@@ -86,7 +84,7 @@ class AndroidFoundationContractTest(unittest.TestCase):
             check=False,
             capture_output=True,
             text=True,
-            timeout=240,
+            timeout=GRADLE_HANG_SECONDS,
         )
 
     def mutate(
@@ -2706,6 +2704,37 @@ internal object com {
             text=True,
         )
         self.assertEqual(0, result.returncode, result.stderr)
+        in_process = self.run_verifier(ROOT)
+        self.assertEqual("Android foundation contract verified\n", result.stdout)
+        self.assertEqual(
+            (result.returncode, result.stdout, result.stderr),
+            (in_process.returncode, in_process.stdout, in_process.stderr),
+        )
+
+    def test_verifier_command_rejects_drift_with_a_failing_status(self) -> None:
+        # The other mutations call the verifier in process. CI relies on this exit status.
+        with tempfile.TemporaryDirectory() as directory:
+            fixture = self.verifier_fixture(directory)
+            self.mutate(
+                fixture,
+                "android/vpn/src/main/AndroidManifest.xml",
+                'android:exported="true"',
+                'android:exported="false"',
+            )
+            in_process = self.run_verifier(fixture)
+            result = subprocess.run(
+                [str(ROOT / "scripts" / "verify-android-foundation"), "--root", str(fixture)],
+                cwd=ROOT,
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+        self.assertEqual(1, result.returncode)
+        self.assertIn("VPN service manifest", result.stderr)
+        self.assertEqual(
+            (result.returncode, result.stdout, result.stderr),
+            (in_process.returncode, in_process.stdout, in_process.stderr),
+        )
 
     def test_greenfield_sources_replace_the_prototype_package(self) -> None:
         manifest = self.read("android/app/src/main/AndroidManifest.xml")
