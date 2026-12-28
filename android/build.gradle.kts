@@ -11,7 +11,7 @@ plugins {
     alias(libs.plugins.compose.compiler) apply false
 }
 
-extra["compileSdkVersion"] = 36
+extra["compileSdkVersion"] = 37
 extra["targetSdkVersion"] = 36
 extra["minSdkVersion"] = 28
 extra["ndkVersion"] = "27.2.12479018"

@@ -8,12 +8,15 @@ googleId = "1.2.1"
 googleFido = "21.0.0"
 agp = "9.3.0"
 kotlin = "2.4.10"
-composeBom = "2026.06.00"
+composeBom = "2026.09.00"
 activityCompose = "1.13.0"
 coreKtx = "1.17.0"
-coroutines = "1.10.2"
-coroutinesTest = "1.10.2"
-okhttp = "4.12.0"
+coroutines = "1.11.0"
+coroutinesTest = "1.11.0"
+okhttp = "5.5.1"
+# ICU decides which domain names are valid, so it stays on Unicode 16 like the iOS app. ICU 78
+# and later accept names that iOS rejects. Move it only together with iOS; dependabot.yml skips it.
+# pinned: DomainNameTest
 icu4j = "77.1"
 junit = "4.13.2"
 androidxTestCore = "1.7.0"
@@ -21,7 +24,7 @@ androidxJunit = "1.3.0"
 androidxTestRunner = "1.7.0"
 robolectric = "4.16.1"
 dataStore = "1.2.0"
-workManager = "2.11.2"
+workManager = "2.12.0"
 window = "1.5.1"
 # React Native foreground host (Android). hermes is the Hermes V1 runtime
 # artifact name pinned by react-native 0.87.1's sdks/hermes-engine/version.properties.

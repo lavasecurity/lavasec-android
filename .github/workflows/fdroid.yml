@@ -55,7 +55,7 @@ jobs:
             --pattern "lavasec-foss-$version.apk" --pattern foss-signing-record.json
           echo "SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)" >> "$GITHUB_ENV"
       - name: Set up JDK 21
-        uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.8.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
@@ -66,11 +66,11 @@ jobs:
       - name: Install pinned Android tools
         run: |
           set -euo pipefail
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.30.5"
+          sdkmanager "platforms;android-37.0" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.30.5"
           command -v apkanalyzer
           test -x "$ANDROID_SDK_ROOT/build-tools/36.0.0/zipalign"
       - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
       - name: Test submission checks
@@ -100,7 +100,7 @@ jobs:
             --fingerprint "$FINGERPRINT" --release "$RUNNER_TEMP/published" \
             --rebuilt android/app/build/outputs/apk/foss/release/app-foss-release-unsigned.apk \
             --output "$RUNNER_TEMP/metadata"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: github.event_name != 'pull_request'
         with:
           name: fdroiddata-review

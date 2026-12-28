@@ -131,13 +131,13 @@ class AndroidFoundationContractTest(unittest.TestCase):
             },
             "debugApplicationIdSuffix": ".debug",
             "minSdk": 28,
-            "compileSdk": 36,
+            "compileSdk": 37,
             "targetSdk": 36,
             "agp": "9.3.0",
             "gradle": "9.5.0",
             "java": 17,
             "kotlin": "2.4.10",
-            "composeBom": "2026.06.00",
+            "composeBom": "2026.09.00",
         }
 
         self.assertTrue(CONTRACT_PATH.is_file(), f"missing {CONTRACT_PATH}")
@@ -1854,6 +1854,16 @@ internal object com {
                 self.assertNotEqual(0, result.returncode)
                 self.assertIn(expected_error, result.stderr.lower())
 
+    def test_verifier_rejects_library_tests_that_stop_targeting_the_app_target(self) -> None:
+        for module in ("vpn", "design-system"):
+            with self.subTest(module=module):
+                self.assert_verifier_rejects(
+                    f"android/{module}/build.gradle.kts",
+                    "        targetSdk = 36\n",
+                    "",
+                    "must assign targetSdk exactly once to 36",
+                )
+
     def test_verifier_rejects_duplicate_module_or_extra_root_plugins(self) -> None:
         mutations = {
             "duplicate-module-plugin": (
@@ -2576,9 +2586,9 @@ internal object com {
         catalog = tomllib.loads(self.read(str(catalog_path.relative_to(ROOT))))
         self.assertEqual("9.3.0", catalog["versions"]["agp"])
         self.assertEqual("2.4.10", catalog["versions"]["kotlin"])
-        self.assertEqual("2026.06.00", catalog["versions"]["composeBom"])
+        self.assertEqual("2026.09.00", catalog["versions"]["composeBom"])
         self.assertEqual("1.13.0", catalog["versions"]["activityCompose"])
-        self.assertEqual("1.10.2", catalog["versions"]["coroutines"])
+        self.assertEqual("1.11.0", catalog["versions"]["coroutines"])
         self.assertEqual("4.13.2", catalog["versions"]["junit"])
         self.assertEqual("1.7.0", catalog["versions"]["androidxTestCore"])
         self.assertEqual("4.16.1", catalog["versions"]["robolectric"])
@@ -2644,7 +2654,7 @@ internal object com {
 
     def test_app_has_fixed_sdk_ids_versions_and_no_release_signing(self) -> None:
         app = self.read("android/app/build.gradle.kts")
-        self.assertIn("compileSdk = 36", app)
+        self.assertIn("compileSdk = 37", app)
         self.assertIn('applicationId = "com.lavasec.app"', app)
         self.assertIn("minSdk = 28", app)
         self.assertIn("targetSdk = 36", app)

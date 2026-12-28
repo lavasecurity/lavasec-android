@@ -34,6 +34,7 @@ import okhttp3.Dns
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
@@ -97,6 +98,7 @@ class MullvadDohTransportTest {
         )
         assertEquals(listOf(Protocol.HTTP_2, Protocol.HTTP_1_1), client.protocols)
         assertSame(Proxy.NO_PROXY, client.proxy)
+        assertFalse(client.fastFallback)
         assertFalse(client.followRedirects)
         assertFalse(client.followSslRedirects)
         assertSame(CookieJar.NO_COOKIES, client.cookieJar)
@@ -1177,7 +1179,7 @@ class MullvadDohTransportTest {
         private val releaseCancel: CountDownLatch? = null,
         private val onCancel: () -> Unit = {},
         private val enqueueFailure: Throwable? = null,
-    ) : Call {
+    ) : Call by OkHttpClient().newCall(request) { // never started; only answers tags and listeners
         val cancelCalls = AtomicInteger()
         private val executed = AtomicBoolean(false)
         private val canceled = AtomicBoolean(false)

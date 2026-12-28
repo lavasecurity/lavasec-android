@@ -102,6 +102,9 @@ internal class MullvadDohRuntime(
         )
         .callTimeout(MullvadDohRuntimeLimits.WHOLE_CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .protocols(listOf(Protocol.HTTP_2, Protocol.HTTP_1_1))
+        // OkHttp 5 races IPv4 and IPv6 by default. One connection attempt at a time keeps the
+        // protected socket count of each query what the registry and the runtime limits expect.
+        .fastFallback(false)
         .proxy(Proxy.NO_PROXY)
         .followRedirects(false)
         .followSslRedirects(false)

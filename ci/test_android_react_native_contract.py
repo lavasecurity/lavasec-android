@@ -369,7 +369,7 @@ class AndroidReactNativeContractTest(unittest.TestCase):
         # Linux UI tier also bundles to validate JS-only changes, but its output
         # must never substitute for Gradle's source/lock-bound bundle.
         self.assertIn(
-            "uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0",
+            "uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0",
             workflow,
         )
         self.assertIn("node-version: '22'", workflow)

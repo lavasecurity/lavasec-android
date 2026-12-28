@@ -2,6 +2,7 @@ package com.lavasec.app.vpn
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.lavasec.app.foundation.dns.DnsMessage
@@ -294,7 +295,7 @@ class CustomResolverTransportInstrumentationTest {
         override fun close() = registry.close()
     }
 
-    private class DohFixture(private val bootstrapHostname: String? = null) : SocketFixture(bootstrapHostname ?: "127.0.0.1") {
+    private class DohFixture(private val bootstrapHostname: String? = hostnameIfServerNeedsOne()) : SocketFixture(bootstrapHostname ?: "127.0.0.1") {
         val server = MockWebServer().apply {
             useHttps(serverTls.sslSocketFactory(), false)
             start(InetAddress.getByName("127.0.0.1"), 0)
@@ -356,6 +357,15 @@ class CustomResolverTransportInstrumentationTest {
     }
 
     private companion object {
+        /**
+         * MockWebServer 5 crashes the process when the client sends no TLS server name and Android
+         * reports that as null, as 9 and 10 do. 14 and later report an empty list. Clients never send
+         * a name for an IP address, so older versions connect by hostname. Only the test server reads
+         * the name, and the DoT tests still verify an IP address on every version.
+         */
+        fun hostnameIfServerNeedsOne(): String? =
+            "resolver.example".takeIf { Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE }
+
         fun query(): ByteArray = byteArrayOf(
             0x12, 0x34, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0,
             7, 101, 120, 97, 109, 112, 108, 101, 3, 99, 111, 109, 0, 0, 1, 0, 1,

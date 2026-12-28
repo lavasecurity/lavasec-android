@@ -79,7 +79,7 @@ jobs:
           df -h "$GITHUB_WORKSPACE"
 
       - name: Set up JDK 21
-        uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.8.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
@@ -90,14 +90,16 @@ jobs:
           packages: 'platform-tools'
 
       - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: npm
           cache-dependency-path: android/react-native/package-lock.json
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: basic
 
       - name: Install the same stable preview signer as Android CI
         run: |
@@ -108,7 +110,7 @@ jobs:
       - name: Prepare candidate build inputs
         run: |
           set -euo pipefail
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" \
+          sdkmanager "platforms;android-37.0" "build-tools;36.0.0" \
             "ndk;27.2.12479018" "cmake;3.30.5"
           npm --prefix android/react-native ci --include=dev --ignore-scripts --no-audit --no-fund
           node android/react-native/scripts/apply-native-screens-retirement-fix.mjs
@@ -161,7 +163,7 @@ jobs:
             --output "$candidate/android-public-configuration.json"
 
       - name: Share the candidate with both emulator APIs
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-emulator-candidate
           path: ${{ runner.temp }}/android-emulator-candidate/
@@ -200,7 +202,7 @@ jobs:
           df -h "$GITHUB_WORKSPACE"
 
       - name: Set up JDK 21
-        uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.8.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
@@ -339,7 +341,7 @@ jobs:
 
       - name: Retain instrumentation results and emulator diagnostics
         if: ${{ always() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-device-api-${{ matrix.api }}
           path: |

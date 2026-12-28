@@ -57,7 +57,7 @@ this repository.
 <details>
 <summary>Build requirements and commands</summary>
 
-Install JDK 21, Android SDK/build-tools 36, NDK 27.2.12479018, CMake 3.30.5 and
+Install JDK 21, Android SDK platform 37.0, build-tools 36.0.0, NDK 27.2.12479018, CMake 3.30.5 and
 Node matching `^22.13.0 || ^24.3.0 || >= 26.0.0` (CI uses Node 22). Make sure
 `sdkmanager` and `cmake` are on your `PATH`. The native preparation script selects
 Rust 1.94.0 and cargo-ndk 3.5.4.

@@ -4,7 +4,7 @@ plugins {
 
 android {
     namespace = "com.lavasec.app.vpn"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         minSdk = 28
@@ -18,6 +18,8 @@ android {
     }
 
     testOptions {
+        // Tests run as the app does. A library otherwise targets its compileSdk.
+        targetSdk = 36
         unitTests.isIncludeAndroidResources = true
     }
 }

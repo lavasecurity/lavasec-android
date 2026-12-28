@@ -14,7 +14,7 @@ for code in 1 2; do
     <application android:hasCode="false"/>
 </manifest>
 EOF
-  aapt2 link -A assets -I "$ANDROID_HOME/platforms/android-36/android.jar" --manifest AndroidManifest.xml -o "raw-$code.apk"
+  aapt2 link -A assets -I "$ANDROID_HOME/platforms/android-37.0/android.jar" --manifest AndroidManifest.xml -o "raw-$code.apk"
   zipalign -P 16 4 "raw-$code.apk" "$code.apk"
 done
 export TEMP_PASS

@@ -1,11 +1,24 @@
+# The public repository is a generated export. Its Dependabot pull requests are notices:
+# the update is made in the source repository and promoted. Never merge one there.
+# Each group opens one pull request, because every pull request runs the full Android checks.
 version: 2
 updates:
   - package-ecosystem: gradle
     directory: "/android"
     schedule:
       interval: weekly
+    groups:
+      gradle:
+        patterns: ["*"]
+    ignore:
+      # ICU 78 and later accept domain names that iOS rejects. See android/gradle/libs.versions.toml.
+      - dependency-name: "com.ibm.icu:icu4j"
+        versions: [">=78"]
 
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
       interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]
