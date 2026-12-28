@@ -11,6 +11,7 @@ import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
@@ -45,7 +46,8 @@ class AccountCloudDeletionAdmissionTest {
         }
         override suspend fun signOut(accessToken: String) { signOuts++ }
     }
-    private class PendingCall(private val outgoing: Request) : Call {
+    // The delegate is never started; it only answers tags and listeners.
+    private class PendingCall(private val outgoing: Request) : Call by OkHttpClient().newCall(outgoing) {
         private var callback: Callback? = null
         private var executed = false
         private var cancelled = false

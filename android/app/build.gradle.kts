@@ -67,7 +67,7 @@ val appleBrowserOAuthEnabled = publicServiceValue("LAVA_APPLE_BROWSER_OAUTH_ENAB
 
 android {
     namespace = "com.lavasec.app"
-    compileSdk = 36
+    compileSdk = 37
     ndkVersion = "27.2.12479018"
 
     defaultConfig {

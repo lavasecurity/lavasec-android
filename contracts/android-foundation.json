@@ -12,11 +12,11 @@
   },
   "debugApplicationIdSuffix": ".debug",
   "minSdk": 28,
-  "compileSdk": 36,
+  "compileSdk": 37,
   "targetSdk": 36,
   "agp": "9.3.0",
   "gradle": "9.5.0",
   "java": 17,
   "kotlin": "2.4.10",
-  "composeBom": "2026.06.00"
+  "composeBom": "2026.09.00"
 }

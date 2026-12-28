@@ -122,7 +122,7 @@ class AndroidWorkflowContractTest(unittest.TestCase):
         self.assertEqual(
             1,
             source.count(
-                "uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.8.0"
+                "uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0"
             ),
         )
         self.assertEqual(1, source.count("java-version: '21'"))
@@ -130,7 +130,7 @@ class AndroidWorkflowContractTest(unittest.TestCase):
         self.assertEqual(
             1,
             source.count(
-                "uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4"
+                "uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1"
             ),
         )
         self.assertEqual(
@@ -139,7 +139,7 @@ class AndroidWorkflowContractTest(unittest.TestCase):
                 "uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3.2.2"
             ),
         )
-        self.assertEqual(1, source.count('"platforms;android-36"'))
+        self.assertEqual(1, source.count('"platforms;android-37.0"'))
         self.assertEqual(1, source.count('"build-tools;36.0.0"'))
         self.assertEqual(1, source.count('"ndk;27.2.12479018"'))
         self.assertEqual(1, source.count('"cmake;3.30.5"'))
@@ -540,7 +540,7 @@ class AndroidWorkflowContractTest(unittest.TestCase):
         self.assertEqual(
             6,
             source.count(
-                "uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2"
+                "uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2"
             ),
         )
         # CI artifacts are ephemeral: a multi-day window accrues GitHub Actions
@@ -580,7 +580,7 @@ class AndroidWorkflowContractTest(unittest.TestCase):
         self.assertEqual(
             2,
             source.count(
-                "uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2"
+                "uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2"
             ),
         )
         # Both native engines retain only one day of rebuildable ABI artifacts.
@@ -613,6 +613,21 @@ class AndroidWorkflowContractTest(unittest.TestCase):
         self.assertIn('directory: "/"', source)
         if "package-ecosystem: gradle" in source:
             self.assertIn('directory: "/android"', source)
+        # One pull request per ecosystem. Ungrouped updates once left eleven open at the same time.
+        self.assertEqual(source.count("package-ecosystem:"), source.count('patterns: ["*"]'))
+
+    def test_dependabot_keeps_icu_on_the_unicode_version_ios_uses(self) -> None:
+        source = self.read(DEPENDABOT)
+        self.assertRegex(source, r'dependency-name: "com\.ibm\.icu:icu4j"\n\s+versions: \[">=78"\]')
+        catalog = self.read(ROOT / "android/gradle/libs.versions.toml")
+        self.assertRegex(catalog, r'(?m)^icu4j = "77\.')
+
+    def test_gradle_cache_uses_the_open_source_provider(self) -> None:
+        # setup-gradle 6 otherwise loads a closed-source caching component under separate terms.
+        for path in (ROOT / ".github/workflows").glob("*.yml"):
+            source = path.read_text(encoding="utf-8")
+            with self.subTest(workflow=path.name):
+                self.assertEqual(source.count("gradle/actions/setup-gradle@"), source.count("cache-provider: basic"))
 
 
 class EmulatorJourneyScriptContractTest(unittest.TestCase):

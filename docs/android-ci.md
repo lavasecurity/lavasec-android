@@ -66,6 +66,20 @@ A docs/JS scope receipt is not fresh native or device qualification. Device and
 optimized-startup evidence remain tied to the exact built source and APK. Source
 publication does not claim store approval or F-Droid admission.
 
+## Dependency updates
+
+Dependabot opens at most one pull request per ecosystem, plus one for npm security
+fixes. Do not merge one in the public repository, which is generated: make the update
+in the internal repository and promote it. Dependabot closes its pull request once the
+public `main` has the new versions.
+
+- **ICU stays on 77.** It decides which domain names are valid, and 78 and later accept
+  names that iOS rejects. Move it only together with iOS.
+- **`compileSdk` and `targetSdk` are separate.** Compose 1.12 and OkHttp 5.5 need
+  `compileSdk` 37. The app and the library tests still target 36.
+- **`setup-gradle` uses `cache-provider: basic`,** its open-source cache. The default
+  loads a closed-source component under separate terms.
+
 ## Requesting deeper checks
 
 Keep work in draft while iterating, then mark the PR ready to run its normal

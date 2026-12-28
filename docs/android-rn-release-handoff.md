@@ -35,7 +35,7 @@ Record the exact immutable identities in the F25 ledger header and here. Never a
 | Release controller (`release/android/` in `lavasecurity/lavasec-android-internal`) | same immutable SHA as Android source and `tag-release.yml`; recorded as `runner_sha` / `controller_sha` | `—` |
 | Release notes | `release-notes/en-US.txt` plus private `release/android/qa-notes.txt`, nonempty, ≤ 500 chars total, no control chars except LF | `—` |
 | Signing lineage | Play app-signing lineage + upload certificate identity (public fingerprints only) | `—` |
-| Toolchain | JDK 21, Node 22, Android SDK 36, NDK 27.2.12479018, CMake 3.30.5 | as pinned by the controller |
+| Toolchain | JDK 21, Node 22, Android SDK 37, NDK 27.2.12479018, CMake 3.30.5 | as pinned by the controller |
 
 ## 2. Build and sign through the protected RC lane
 

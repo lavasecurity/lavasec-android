@@ -556,7 +556,7 @@ until their explicit consent toggles authorize them.
 
 ## Build environment
 
-Source builds use JDK 21 with Android SDK platform 36 and build-tools 36.0.0.
+Source builds use JDK 21 with Android SDK platform 37.0 and build-tools 36.0.0.
 Java and Kotlin source and bytecode targets remain Java 17. Android 9 (API 28)
 is the supported floor. The native design system uses the reviewed Lava static
 palette by default; dynamic color remains an explicit API-31+ opt-in rather

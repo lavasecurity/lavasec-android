@@ -5,14 +5,18 @@ plugins {
 
 android {
     namespace = "com.lavasec.app.designsystem"
-    compileSdk = 36
+    compileSdk = 37
     defaultConfig { minSdk = 28 }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true }
-    testOptions { unitTests.isIncludeAndroidResources = true }
+    testOptions {
+        // Tests run as the app does. A library otherwise targets its compileSdk.
+        targetSdk = 36
+        unitTests.isIncludeAndroidResources = true
+    }
 }
 
 dependencies {

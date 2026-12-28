@@ -17,7 +17,7 @@ CANONICAL_PRODUCT_BUILD = """plugins {
 
 android {
     namespace = "com.lavasec.app.product"
-    compileSdk = 36
+    compileSdk = 37
     defaultConfig { minSdk = 28 }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -187,8 +187,8 @@ class AndroidProductBoundaryTest(unittest.TestCase):
                 'module = "junit:junit"',
                 'module = "org.junit.jupiter:junit-jupiter"',
             ),
-            "core-version": ('coroutines = "1.10.2"', 'coroutines = "1.10.1"'),
-            "test-version": ('coroutinesTest = "1.10.2"', 'coroutinesTest = "1.10.1"'),
+            "core-version": ('coroutines = "1.11.0"', 'coroutines = "1.10.1"'),
+            "test-version": ('coroutinesTest = "1.11.0"', 'coroutinesTest = "1.10.1"'),
             "junit-version": ('junit = "4.13.2"', 'junit = "4.13.1"'),
         }
         for name, (old, new) in mutations.items():

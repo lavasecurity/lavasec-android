@@ -82,13 +82,13 @@ jobs:
         run: python3 -m unittest ci.test_android_ci_scope ci.test_android_workflow.AndroidWorkflowContractTest ci.test_android_react_native_contract -v
       - name: Set up JDK 21
         if: ${{ needs.changes.outputs.docs_only != 'true' }}
-        uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.8.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
       - name: Set up Node.js
         if: ${{ needs.changes.outputs.docs_only != 'true' }}
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: npm
@@ -104,10 +104,12 @@ jobs:
           packages: 'platform-tools'
       - name: Install source-fixture SDK
         if: ${{ needs.changes.outputs.docs_only != 'true' }}
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+        run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
       - name: Set up Gradle dependency cache
         if: ${{ needs.changes.outputs.docs_only != 'true' }}
-        uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: basic
       - name: Verify the generated filter catalog against its canonical commit
         if: ${{ needs.changes.outputs.docs_only != 'true' }}
         env:
@@ -149,7 +151,7 @@ jobs:
           persist-credentials: false
       - name: Set up Node.js
         if: ${{ needs.changes.outputs.docs_only != 'true' }}
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: npm
@@ -195,7 +197,7 @@ jobs:
           persist-credentials: false
       - name: Set up JDK 21
         if: ${{ needs.changes.outputs.docs_only != 'true' }}
-        uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.8.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
@@ -210,24 +212,26 @@ jobs:
           packages: 'platform-tools'
       - name: Set up Node.js
         if: ${{ needs.changes.outputs.docs_only != 'true' }}
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: npm
           cache-dependency-path: android/react-native/package-lock.json
       - name: Set up Gradle dependency cache
         if: ${{ needs.changes.outputs.docs_only != 'true' }}
-        uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
-      - name: Install Android SDK 36
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: basic
+      - name: Install Android SDK 37
         if: ${{ needs.changes.outputs.docs_only != 'true' }}
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+        run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
       - name: Run core and both edition unit tests
         if: ${{ needs.changes.outputs.docs_only != 'true' }}
         working-directory: android
         run: ./gradlew --no-daemon --max-workers=2 --stacktrace testDebugUnitTest :app:testPlayDebugUnitTest :app:testFossDebugUnitTest
       - name: Retain failed unit test and lint diagnostics
         if: ${{ failure() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-unit-test-diagnostics
           path: |
@@ -259,7 +263,7 @@ jobs:
           persist-credentials: false
       - name: Set up JDK 21
         if: ${{ needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.native_required != 'false' }}
-        uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.8.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
@@ -272,10 +276,10 @@ jobs:
           # could start. Install only platform-tools here; the workflow installs the platforms and
           # build-tools it needs explicitly below.
           packages: 'platform-tools'
-      - name: Install Android SDK 36
+      - name: Install Android SDK 37
         if: ${{ needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.native_required != 'false' }}
         run: >-
-          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+          sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
           "ndk;27.2.12479018" "cmake;3.30.5"
       - name: Install the stable non-production debug keystore
         if: ${{ needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.native_required != 'false' }}
@@ -288,10 +292,12 @@ jobs:
           chmod 600 "$HOME/.android/debug.keystore"
       - name: Set up Gradle dependency cache
         if: ${{ needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.native_required != 'false' }}
-        uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: basic
       - name: Set up Node.js
         if: ${{ needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.native_required != 'false' }}
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: npm
@@ -368,7 +374,7 @@ jobs:
 
       - name: Set up JDK 21
         if: ${{ needs.changes.outputs.full_build != 'false' }}
-        uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.8.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
@@ -383,10 +389,10 @@ jobs:
           # build-tools it needs explicitly below.
           packages: 'platform-tools'
 
-      - name: Install Android SDK 36
+      - name: Install Android SDK 37
         if: ${{ needs.changes.outputs.full_build != 'false' }}
         run: >-
-          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+          sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
           "ndk;27.2.12479018" "cmake;3.30.5"
 
       - name: Install the stable non-production debug keystore
@@ -401,11 +407,13 @@ jobs:
 
       - name: Set up Gradle dependency cache
         if: ${{ needs.changes.outputs.full_build != 'false' }}
-        uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: basic
 
       - name: Set up Node.js
         if: ${{ needs.changes.outputs.full_build != 'false' }}
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: npm
@@ -495,7 +503,7 @@ jobs:
 
       - name: Retain failed unit test and lint diagnostics
         if: ${{ failure() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-verification-diagnostics
           path: |
@@ -508,7 +516,7 @@ jobs:
 
       - name: Upload debug APK
         if: ${{ needs.changes.outputs.full_build != 'false' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lavasec-android-debug-apk
           path: |
@@ -522,7 +530,7 @@ jobs:
 
       - name: Upload unsigned release AAB
         if: ${{ needs.changes.outputs.full_build != 'false' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lavasec-android-release-unsigned-aab
           path: |
@@ -559,7 +567,7 @@ jobs:
 
       - name: Retain the optimized startup candidate
         if: ${{ needs.changes.outputs.full_build != 'false' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-minified-startup
           path: ${{ runner.temp }}/android-minified-startup/
@@ -581,7 +589,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up JDK 21
-        uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.8.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
@@ -648,7 +656,7 @@ jobs:
 
       - name: Retain optimized startup evidence, including failures
         if: ${{ always() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-minified-startup-evidence
           path: device-evidence/minified-startup/

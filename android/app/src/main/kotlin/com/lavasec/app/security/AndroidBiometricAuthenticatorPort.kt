@@ -6,7 +6,6 @@ import android.content.DialogInterface
 import android.content.pm.PackageManager
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
-import android.hardware.fingerprint.FingerprintManager
 import android.os.Build
 import android.os.CancellationSignal
 import android.os.SystemClock
@@ -36,7 +35,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
  * `android.hardware.biometrics.BiometricPrompt` / `BiometricManager` (available since minSdk 28, so
  * no additional dependency is added). The framework prompt is built from a `Context` and cancelled
  * through the `CancellationSignal` passed to `authenticate`; API 30-only knobs are version-guarded
- * and API 28 reads enrollment through the legacy `FingerprintManager`.
+ * and API 28 reads enrollment through the legacy fingerprint service.
  *
  * The prompt is hosted on the current foreground Activity when one is available ([currentActivity]),
  * so the system dialog is associated with the visible task; otherwise the application context is
@@ -311,24 +310,30 @@ internal class AndroidBiometricAuthenticatorPort(
         }
     }
 
-    @Suppress("DEPRECATION")
     private fun fingerprintEnrolled(): Boolean =
-        applicationContext.getSystemService(FingerprintManager::class.java)
-            ?.takeIf { it.isHardwareDetected }
-            ?.hasEnrolledFingerprints() == true
+        legacyFingerprint("isHardwareDetected") && legacyFingerprint("hasEnrolledFingerprints")
 
-    @Suppress("DEPRECATION")
+    /**
+     * Asks the `FingerprintManager` of API 28 and 29, the only versions that reach this. The class is
+     * public there, but the API 37 SDK this app compiles against no longer has it, and AndroidX keeps
+     * its own wrapper internal. A call that fails reports no fingerprint, so the passcode remains.
+     * pinned: AndroidBiometricAuthenticatorPortTest
+     */
+    private fun legacyFingerprint(probe: String): Boolean = runCatching {
+        val type = Class.forName("android.hardware.fingerprint.FingerprintManager")
+        type.getMethod(probe).invoke(applicationContext.getSystemService(type)) as Boolean
+    }.getOrDefault(false)
+
     private fun legacyFingerprintStatus(): Int {
         // API 28 (below there is no BiometricManager) exposes no per-modality enrollment probe. A
         // declared face/iris authenticator is therefore offered optimistically so it is not
         // permanently unavailable on a face-only device; the framework BiometricPrompt decides and
         // a failure falls back to the passcode.
-        val fingerprint = applicationContext.getSystemService(FingerprintManager::class.java)
-        val hasFingerprintHardware = fingerprint?.isHardwareDetected == true
+        val hasFingerprintHardware = legacyFingerprint("isHardwareDetected")
         val hasNonFingerprintHardware =
             declaredFeatures().any { it != AndroidBiometricFeature.FINGERPRINT }
         return when {
-            hasFingerprintHardware && fingerprint!!.hasEnrolledFingerprints() ->
+            hasFingerprintHardware && legacyFingerprint("hasEnrolledFingerprints") ->
                 BiometricManagerStatus.BIOMETRIC_SUCCESS.androidValue
 
             hasFingerprintHardware ->

@@ -72,7 +72,7 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/.ghcup /opt/ghc /opt/hostedtoolcache/CodeQL
           df -h "$GITHUB_WORKSPACE"
       - name: Set up JDK 21
-        uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.8.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
@@ -83,17 +83,19 @@ jobs:
       - name: Install pinned Android tools
         run: |
           set -euo pipefail
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.30.5"
+          sdkmanager "platforms;android-37.0" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.30.5"
           command -v apkanalyzer
           test -x "$ANDROID_SDK_ROOT/build-tools/36.0.0/zipalign"
       - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: npm
           cache-dependency-path: android/react-native/package-lock.json
       - name: Set up Gradle dependency cache
-        uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: basic
       - name: Verify release contracts and source foundation
         run: |
           python3 -m unittest ci.test_android_distribution ci.test_android_release_artifacts ci.test_android_play_signing ci.test_android_release_policy -v
@@ -153,7 +155,7 @@ jobs:
           (cd "$work/signed" && sha256sum -c SHA256SUMS)
       - name: Retain failed test and lint diagnostics
         if: ${{ failure() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-release-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
@@ -165,7 +167,7 @@ jobs:
           retention-days: 1
       - name: Upload unsigned distribution artifacts
         id: artifacts
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-release-unsigned-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/release-assets/
@@ -198,7 +200,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Set up JDK 21
-        uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.8.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
@@ -240,7 +242,7 @@ jobs:
             "$RUNNER_TEMP/foss-signed" --tag "$GITHUB_REF_NAME" --source "$GITHUB_SHA"
       - name: Upload signed FOSS APK and verification record
         id: artifacts
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: android-release-foss-signed-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/foss-signed/
@@ -265,7 +267,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Set up JDK 21
-        uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.8.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
@@ -380,7 +382,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Set up JDK 21
-        uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.8.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
@@ -420,7 +422,7 @@ jobs:
         run: find "$RUNNER_TEMP" -maxdepth 1 -type d -name 'lavasec-play-signing-*' -exec rm -rf -- {} +
       - name: Upload verified Play-signed distribution artifacts
         id: artifacts
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-release-play-signed-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/play-signed-release/
@@ -448,7 +450,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Set up JDK 21
-        uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.8.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
