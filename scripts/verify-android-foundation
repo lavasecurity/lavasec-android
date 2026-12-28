@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import functools
 import hashlib
 import json
 import re
@@ -12,6 +13,11 @@ import tomllib
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+
+# Per-file analysis is a pure function of file text. The contract tests verify hundreds of
+# one-file mutations of the same tree in one process, so unchanged files are analyzed once.
+# Cached functions must never read the filesystem or depend on a path.
+_cached_analysis = functools.lru_cache(maxsize=None)
 
 STALE_NAMESPACE = "app." + "lavasecurity.android"
 IGNORED_PARTS = {".git", ".gradle", "build", "migration-evidence", "node_modules"}
@@ -401,6 +407,7 @@ MANAGED_DEVICE_PATTERNS = (
 )
 
 
+@_cached_analysis
 def translate_java_unicode_escapes_once(source: str) -> str:
     """Decode raw Java Unicode escapes once, before comment and literal lexing.
 
@@ -442,6 +449,7 @@ def _java_backslash_is_unicode_eligible(translated: list[str]) -> bool:
     return contiguous_backslashes % 2 == 0
 
 
+@_cached_analysis
 def source_without_comments(
     source: str,
     *,
@@ -591,6 +599,7 @@ def source_without_literals(
     return "".join(output)
 
 
+@_cached_analysis
 def product_semantic_source(source: str, *, kotlin: bool) -> str:
     """Keep executable code, including Kotlin templates, while blanking prose."""
     output = [character if character in "\r\n" else " " for character in source]
@@ -1443,6 +1452,78 @@ def production_language_sources(root: Path) -> list[Path]:
     return sources
 
 
+ACTIVITY_RUNTIME_TYPES = ("ProductActivityPort", "ProductActivityStateMachine")
+SYNTHETIC_ACTIVITY_TYPES = (
+    "ActivityDateRangeUi",
+    "ActivityCountSnapshot",
+    "ActivityOverviewSnapshot",
+    "TopDomainRowUi",
+    "TopDomainsSnapshot",
+    "DomainHistoryRowUi",
+    "DomainHistorySnapshot",
+    "DomainHistorySentinelKeyUi",
+    "ActivityUiState",
+)
+
+
+def production_semantic_source(source: str, suffix: str) -> str:
+    if suffix == ".java":
+        source = translate_java_unicode_escapes_once(source)
+    return product_semantic_source(source, kotlin=suffix == ".kt")
+
+
+@_cached_analysis
+def activity_runtime_references(source: str, suffix: str) -> tuple[str, ...]:
+    semantic = production_semantic_source(source, suffix)
+    return tuple(
+        type_name
+        for type_name in ACTIVITY_RUNTIME_TYPES
+        if re.search(rf"\b{re.escape(type_name)}\b", semantic)
+    )
+
+
+@_cached_analysis
+def synthetic_activity_constructions(source: str, suffix: str) -> tuple[tuple[str, bool], ...]:
+    """Return each constructed synthetic type and whether the construction is indirect."""
+    semantic = production_semantic_source(source, suffix)
+    findings: list[tuple[str, bool]] = []
+    for type_name in SYNTHETIC_ACTIVITY_TYPES:
+        type_reference = rf"(?:\b{re.escape(type_name)}\b|`{re.escape(type_name)}`)"
+        direct_constructor = re.search(
+            rf"{type_reference}\s*\(",
+            semantic,
+        )
+        import_alias = re.search(
+            rf"(?m)^\s*import\s+[^\r\n;]*{type_reference}\s+as\b",
+            semantic,
+        )
+        type_alias = re.search(
+            rf"(?m)^\s*typealias\s+[^\r\n=]+=\s*[^\r\n]*"
+            rf"{type_reference}",
+            semantic,
+        )
+        constructor_reference = re.search(
+            rf"::\s*{type_reference}",
+            semantic,
+        )
+        singleton_copy = re.search(
+            rf"{type_reference}\s*\.\s*unavailable\s*\.\s*copy\s*\(",
+            semantic,
+        )
+        indirect_construction = any(
+            finding is not None
+            for finding in (
+                import_alias,
+                type_alias,
+                constructor_reference,
+                singleton_copy,
+            )
+        )
+        if indirect_construction or direct_constructor is not None:
+            findings.append((type_name, indirect_construction))
+    return tuple(findings)
+
+
 def verify_activity_boundary(root: Path, errors: list[str]) -> None:
     presentation_build_relative = "android/presentation/build.gradle.kts"
     presentation_build = read_text(root, presentation_build_relative, errors)
@@ -1461,7 +1542,6 @@ def verify_activity_boundary(root: Path, errors: list[str]) -> None:
                 f"{allowed_targets}; found {targets} with {len(unresolved)} unresolved expression(s)"
             )
 
-    runtime_types = ("ProductActivityPort", "ProductActivityStateMachine")
     runtime_owner_allowlist = {
         Path("android/app/src/main/kotlin/com/lavasec/app/product/activity/ActivityOwner.kt"),
         Path(
@@ -1480,29 +1560,14 @@ def verify_activity_boundary(root: Path, errors: list[str]) -> None:
             source = path.read_text(encoding="utf-8")
         except (UnicodeDecodeError, OSError):
             continue
-        if path.suffix == ".java":
-            source = translate_java_unicode_escapes_once(source)
-        semantic = product_semantic_source(source, kotlin=path.suffix == ".kt")
-        for type_name in runtime_types:
-            if re.search(rf"\b{re.escape(type_name)}\b", semantic):
-                runtime_findings.append(f"{relative}:{type_name}")
+        for type_name in activity_runtime_references(source, path.suffix):
+            runtime_findings.append(f"{relative}:{type_name}")
     if runtime_findings:
         errors.append(
             "Activity runtime composition references are forbidden outside :product; found "
             + ", ".join(runtime_findings)
         )
 
-    synthetic_types = (
-        "ActivityDateRangeUi",
-        "ActivityCountSnapshot",
-        "ActivityOverviewSnapshot",
-        "TopDomainRowUi",
-        "TopDomainsSnapshot",
-        "DomainHistoryRowUi",
-        "DomainHistorySnapshot",
-        "DomainHistorySentinelKeyUi",
-        "ActivityUiState",
-    )
     synthetic_findings: list[str] = []
     mapper_relative = Path(
         "android/app/src/main/kotlin/com/lavasec/app/product/ProductActivityUiMapper.kt"
@@ -1515,44 +1580,10 @@ def verify_activity_boundary(root: Path, errors: list[str]) -> None:
             source = path.read_text(encoding="utf-8")
         except (UnicodeDecodeError, OSError):
             continue
-        if path.suffix == ".java":
-            source = translate_java_unicode_escapes_once(source)
-        semantic = product_semantic_source(source, kotlin=path.suffix == ".kt")
-        for type_name in synthetic_types:
-            type_reference = rf"(?:\b{re.escape(type_name)}\b|`{re.escape(type_name)}`)"
-            direct_constructor = re.search(
-                rf"{type_reference}\s*\(",
-                semantic,
-            )
-            import_alias = re.search(
-                rf"(?m)^\s*import\s+[^\r\n;]*{type_reference}\s+as\b",
-                semantic,
-            )
-            type_alias = re.search(
-                rf"(?m)^\s*typealias\s+[^\r\n=]+=\s*[^\r\n]*"
-                rf"{type_reference}",
-                semantic,
-            )
-            constructor_reference = re.search(
-                rf"::\s*{type_reference}",
-                semantic,
-            )
-            singleton_copy = re.search(
-                rf"{type_reference}\s*\.\s*unavailable\s*\.\s*copy\s*\(",
-                semantic,
-            )
-            indirect_construction = any(
-                finding is not None
-                for finding in (
-                    import_alias,
-                    type_alias,
-                    constructor_reference,
-                    singleton_copy,
-                )
-            )
-            if indirect_construction or (
-                direct_constructor is not None and relative != mapper_relative
-            ):
+        for type_name, indirect_construction in synthetic_activity_constructions(
+            source, path.suffix
+        ):
+            if indirect_construction or relative != mapper_relative:
                 synthetic_findings.append(f"{relative}:{type_name}")
     if synthetic_findings:
         errors.append(
@@ -2334,6 +2365,30 @@ def verify_vpn_manifest(root: Path, errors: list[str]) -> None:
         )
 
 
+@_cached_analysis
+def managed_device_labels(source: str, suffix: str) -> tuple[str, ...]:
+    if suffix == ".xml":
+        try:
+            xml_root = ET.fromstring(source)
+        except ET.ParseError:
+            return ()
+        semantic_tokens: list[str] = []
+        for element in xml_root.iter():
+            semantic_tokens.append(str(element.tag))
+            for name, value in element.attrib.items():
+                semantic_tokens.extend((name, value))
+        source = "\n".join(semantic_tokens)
+    else:
+        if suffix == ".java":
+            source = translate_java_unicode_escapes_once(source)
+        source = source_without_comments(
+            source,
+            nested_block_comments=suffix == ".kt",
+            escaped_triple_delimiters=suffix == ".java",
+        )
+    return tuple(label for label, pattern in MANAGED_DEVICE_PATTERNS if pattern.search(source))
+
+
 def verify_managed_device_boundary(root: Path, errors: list[str]) -> None:
     production_paths: list[Path] = []
     android_root = root / "android"
@@ -2358,31 +2413,11 @@ def verify_managed_device_boundary(root: Path, errors: list[str]) -> None:
             source = path.read_text(encoding="utf-8")
         except (UnicodeDecodeError, OSError):
             continue
-        if path.suffix == ".xml":
-            try:
-                xml_root = ET.fromstring(source)
-            except ET.ParseError:
-                continue
-            semantic_tokens: list[str] = []
-            for element in xml_root.iter():
-                semantic_tokens.append(str(element.tag))
-                for name, value in element.attrib.items():
-                    semantic_tokens.extend((name, value))
-            source = "\n".join(semantic_tokens)
-        else:
-            if path.suffix == ".java":
-                source = translate_java_unicode_escapes_once(source)
-            source = source_without_comments(
-                source,
-                nested_block_comments=path.suffix == ".kt",
-                escaped_triple_delimiters=path.suffix == ".java",
+        for label in managed_device_labels(source, path.suffix):
+            relative = path.relative_to(root)
+            errors.append(
+                f"managed-device declaration or API token {label!r} is forbidden in {relative}"
             )
-        for label, pattern in MANAGED_DEVICE_PATTERNS:
-            if pattern.search(source):
-                relative = path.relative_to(root)
-                errors.append(
-                    f"managed-device declaration or API token {label!r} is forbidden in {relative}"
-                )
 
 
 def verify_wrapper(root: Path, contract: dict[str, object], errors: list[str]) -> None:

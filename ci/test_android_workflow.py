@@ -164,7 +164,7 @@ class AndroidWorkflowContractTest(unittest.TestCase):
     def test_tiers_preserve_complete_verification_coverage(self) -> None:
         source = self.read(WORKFLOW)
         repo, unit, compile, build = (_job(source, n) for n in ("repo-checks", "unit-tests", "app-compile", "build"))
-        for command in ("python3 -m unittest discover -s ci -p 'test_*.py'", "scripts/verify-android-foundation"):
+        for command in ("python3 ci/run_source_contracts.py", "scripts/verify-android-foundation"):
             self.assertIn(command, repo)
             self.assertEqual(1, source.count(command))
         for task in ("testDebugUnitTest", ":app:testPlayDebugUnitTest", ":app:testFossDebugUnitTest"):
@@ -175,6 +175,55 @@ class AndroidWorkflowContractTest(unittest.TestCase):
             self.assertIn(task, build)
         self.assertIn("-PlavaDebugKeystore=$HOME/.android/debug.keystore", build)
         self.assertIn("needs: [changes, repo-checks, lava-ui, unit-tests, app-compile]", source)
+
+    def test_checks_run_side_by_side_and_only_the_final_build_waits_for_all(self) -> None:
+        source = _executable_source(self.read(WORKFLOW))
+        for name in ("repo-checks", "lava-ui", "unit-tests", "app-compile"):
+            self.assertRegex(_job(source, name), r"(?m)^    needs: changes$")
+        # Unit tests no longer inherit this refusal by waiting for Repo Checks.
+        refusal = "github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login == 'dependabot[bot]'"
+        for name in ("repo-checks", "unit-tests"):
+            job = _job(source, name)
+            self.assertIn("- name: Require a trusted internal branch", job)
+            self.assertIn(refusal, job)
+            self.assertLess(job.index("- name: Require a trusted internal branch"), job.index("- name: Check out source"))
+        compile_condition = next(line for line in _job(source, "app-compile").splitlines() if line.startswith("    if:"))
+        self.assertIn("github.event.pull_request.draft != true && github.repository == 'lavasecurity/lavasec-android-internal' && ", compile_condition)
+        self.assertIn("github.event.pull_request.head.repo.full_name == github.repository", compile_condition)
+        self.assertIn("github.event.pull_request.user.login != 'dependabot[bot]'", compile_condition)
+
+    def test_native_caches_cover_every_input_and_never_reach_published_builds(self) -> None:
+        source = _executable_source(self.read(WORKFLOW))
+        keys = []
+        for name in ("app-compile", "build"):
+            job = _job(source, name)
+            key = re.search(r"(?m)^          key: (android-engines-.*)$", job)
+            self.assertIsNotNone(key)
+            keys.append(key[1])
+            engine_build = job[job.index("- name: Build the WireGuard engine into jniLibs"):]
+            self.assertIn("steps.engines.outputs.cache-hit != 'true'", engine_build.split("run:", 1)[0])
+            # A prefix match could restore engines built from other sources.
+            engine_cache = job.split("- name: Reuse engines built from exactly these sources", 1)[1].split("- name:", 1)[0]
+            self.assertNotIn("restore-keys", engine_cache)
+            self.assertIn("CCACHE_COMPILERCHECK: content", job)
+            # An exact key match is never saved again, so a missing input would leave the cache stale.
+            object_key = re.search(r"(?m)^          key: (android-ccache-.*)$", job)
+            self.assertIsNotNone(object_key)
+            for native_input in ("android/react-native/package-lock.json", "android/gradle/libs.versions.toml",
+                                 "android/react-native/scripts/apply-*.mjs", "android/react-native/canonical/specs/**",
+                                 "android/app/src/main/jni/**", "android/app/build.gradle.kts", "android/build.gradle.kts"):
+                self.assertIn("'" + native_input + "'", object_key[1])
+        self.assertEqual(1, len(set(keys)))
+        for engine_input in ("ThirdParty/doq-core/**", "ThirdParty/wireguard-core/**",
+                             "scripts/prepare-wireguard-core-android.sh",
+                             "scripts/build-wireguard-core-android.sh", "scripts/build-doq-core-android.sh"):
+            self.assertIn("'" + engine_input + "'", keys[0])
+        for name in ("android-release.yml", "fdroid.yml", "tag-release.yml"):
+            path = ROOT / ".github/workflows" / name
+            if path.is_file():  # tag-release.yml is internal
+                published = self.read(path)
+                self.assertNotIn("android-engines-", published)
+                self.assertNotIn("ccache", published)
 
     def test_rn_tests_and_native_build_precede_packaged_asset_checks(self) -> None:
         source = self.read(WORKFLOW)
@@ -211,7 +260,7 @@ class AndroidWorkflowContractTest(unittest.TestCase):
         self.assertIn("needs.changes.outputs.docs_only == 'true'", repo)
         for contract in ("ci.test_android_ci_scope", "ci.test_android_workflow.AndroidWorkflowContractTest", "ci.test_android_react_native_contract"):
             self.assertIn(contract, repo)
-        self.assertIn("python3 -m unittest discover -s ci -p 'test_*.py'", repo)
+        self.assertIn("python3 ci/run_source_contracts.py", repo)
         self.assertIn("npm test", ui)
         self.assertIn("npm run bundle:android", ui)
         self.assertLess(build.index("./gradlew"), build.index("python3 ci/verify_android_bundle.py"))

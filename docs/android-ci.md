@@ -28,6 +28,23 @@ Classification uses the complete local Git diff, with rename detection disabled;
 source deletion cannot hide behind a documentation destination. PR classification
 uses the base revision's policy, so a PR cannot rewrite its own scheduling rules.
 
+After change classification, Repo Checks, Lava UI, Android Unit Tests and App
+compile run side by side. Only Android build waits for all of them, so a failure in
+one check does not hide the results of the others.
+
+Repo Checks runs `python3 ci/run_source_contracts.py`, which splits `ci/test_*.py`
+over two processes and fails unless they run every discovered test. New test files
+need no registration there. `python3 -m unittest discover -s ci` still runs the same
+tests in one process.
+
+App compile and Android build reuse two caches:
+
+- **Engines:** the WireGuard and DoQ libraries, only when every engine source,
+  lockfile, toolchain pin and build script is unchanged.
+- **C++ objects:** ccache, which compares each file, flag and compiler.
+
+Release, F-Droid and tag builds use neither cache.
+
 Draft PRs do not occupy build runners. Marking ready, changing `full-build`, or
 converting back to draft refreshes checks and cancels obsolete PR work. Main
 pushes have independent concurrency groups so a later docs push cannot cancel an

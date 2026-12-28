@@ -18,7 +18,7 @@
       "packageName": "com.lavasec.app"
     }
   },
-  "exportTreeSha256": "6eef14eea446628d682b039d4d92be5c20e1126e5adf4f5dbe3b620a69eaccf5",
+  "exportTreeSha256": "074a13c45a178a7131b7d7b2a90fa766c18ab4623186fcadb8f07a91e420666a",
   "files": [
     {
       "bytes": 258,
@@ -51,10 +51,10 @@
       "sha256": "1af66260caa15e83f0bda1d9ef963a9ff64375782d7dd500fbc759b5e7d94d36"
     },
     {
-      "bytes": 33103,
+      "bytes": 37373,
       "mode": "100644",
       "path": ".github/workflows/android.yml",
-      "sha256": "aa97bd69cc6a6d073e15c27f70d6ec294b9ed1ebf01f5aaf469d2617f0e73aa1"
+      "sha256": "9dcdcac006568b48a7632b66944ea807218109c905b905f531cb78e16105613a"
     },
     {
       "bytes": 2047,
@@ -12327,6 +12327,12 @@
       "sha256": "8062194435b0f32aaa016369b498c724fd5fc4ea9024e016ac0780bf87c94240"
     },
     {
+      "bytes": 1295,
+      "mode": "100644",
+      "path": "ci/foundation_verifier.py",
+      "sha256": "dcf190fa1507bd5daac7ef766ca337a29a5066d208eb1389d82e0cd8e3a45acc"
+    },
+    {
       "bytes": 3556,
       "mode": "100644",
       "path": "ci/lavasec-debug.keystore.b64",
@@ -12343,6 +12349,12 @@
       "mode": "100644",
       "path": "ci/release_policy.py",
       "sha256": "15a5130f15eafd070cc314d33c8b9e2996368c158489d3f3f0f973cc906c5510"
+    },
+    {
+      "bytes": 3213,
+      "mode": "100644",
+      "path": "ci/run_source_contracts.py",
+      "sha256": "52ee785f4b2c6bba266623c8bfe931b10846d35eb609566340c3ac0212e9bc5f"
     },
     {
       "bytes": 19309,
@@ -12405,10 +12417,10 @@
       "sha256": "fef03e41aba597d7e696d6ff48707aab998c95962375568a0f2f7867a45eaa11"
     },
     {
-      "bytes": 140359,
+      "bytes": 141761,
       "mode": "100644",
       "path": "ci/test_android_foundation_contract.py",
-      "sha256": "e04b1a2ea0c8f159d3c239f3c73559e59c3f962cc2cce2feb54cd8c9720db66e"
+      "sha256": "525d075d01783038ea4e3d721470dbd25d4fb66f53236db6d59cb724ec456ba9"
     },
     {
       "bytes": 7802,
@@ -12459,10 +12471,10 @@
       "sha256": "d3441e1ed883922d21e876a40d3f7b0daef1163fff2845bca8d3b86677711198"
     },
     {
-      "bytes": 21717,
+      "bytes": 21527,
       "mode": "100644",
       "path": "ci/test_android_product_boundary.py",
-      "sha256": "f88d4c66a357356452c2aab77ddc159d2397be3c36a10198948940e059cdcb20"
+      "sha256": "76be0e6f0383176b97408425e6a49d8473ccd64a574392f5fd467184de86383b"
     },
     {
       "bytes": 14183,
@@ -12507,10 +12519,10 @@
       "sha256": "0002f3278a3ab362254a5bd14ddfeb1a8a0d319d817d2767050af3a6255dc334"
     },
     {
-      "bytes": 129192,
+      "bytes": 132824,
       "mode": "100644",
       "path": "ci/test_android_workflow.py",
-      "sha256": "5c62067b2469138f96fd2f8abe762937e9ef4b85a258bb4b6586c7baf5ab1155"
+      "sha256": "305fc625cfdb0acffa7b6b804953238cc022b26dc814b47256d9dff99e647a85"
     },
     {
       "bytes": 3767,
@@ -12523,6 +12535,12 @@
       "mode": "100644",
       "path": "ci/test_release_notes.py",
       "sha256": "e3e6af970dc5008c808936cc6a0aeec27fa2deac0ef118b729cb2f1056419284"
+    },
+    {
+      "bytes": 3704,
+      "mode": "100644",
+      "path": "ci/test_run_source_contracts.py",
+      "sha256": "2df43026675396e13d91d196466d42cab101588512370a9a74d0b3a47f299a27"
     },
     {
       "bytes": 15330,
@@ -12627,10 +12645,10 @@
       "sha256": "f23b668256d6ebd51059a92376e869bed15ef713e364bb8968b98fbc689e73ed"
     },
     {
-      "bytes": 4090,
+      "bytes": 4888,
       "mode": "100644",
       "path": "docs/android-ci.md",
-      "sha256": "d8dcfad237e842444d0de89b4878d8ccd75c1a89a5c653fe8e310533353e1112"
+      "sha256": "2dfa2aa0d6b05c4e44c09ddbde94ff0f74d1bd1431905f6dfb11b0eb84efe5d0"
     },
     {
       "bytes": 9398,
@@ -12843,10 +12861,10 @@
       "sha256": "2dd237d56ddefa16de570ad1c36c881e62c7dad9364e73fc093ffcc07c7a2d02"
     },
     {
-      "bytes": 100408,
+      "bytes": 101345,
       "mode": "100755",
       "path": "scripts/verify-android-foundation",
-      "sha256": "e7cb935668bf5057dd247ad364b71abbfb78fefcfc80560c66a83209e6341595"
+      "sha256": "339f54bd0c5bc36a59b57e624ecf0c8ebfbdd030909917f31c570ae47eeaf274"
     },
     {
       "bytes": 880,
@@ -12856,7 +12874,7 @@
     }
   ],
   "generatedBy": "manual-reviewed-android-public-promotion/v1",
-  "internalSourceSha": "87b471a8a348bd014ef477f41c634004cc4b67d0",
+  "internalSourceSha": "49dd95b1709a295177cf7806badd9c6fda8941cf",
   "schemaVersion": 2,
   "version": "2.3.1"
 }
