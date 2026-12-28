@@ -150,8 +150,8 @@ class CatalogRepository(private val assets: AssetManager) {
         private val RECOMMENDED_SOURCE_IDS = setOf("blocklistproject-basic", "stevenblack-unified")
         const val ASSET_PATH = "catalog/blocklist-catalog.json"
         private const val HISTORY_INDEX_PATH = "catalog/history/index.json"
-        const val PINNED_BLOB = "587c34de8ea62e3e0d48bd9932624ff59b37aa00"
-        const val PINNED_SHA256 = "73f9e145092a71f869df90b0b758949b3fa8453fe22d4b942503c8d8494d74c6"
+        const val PINNED_BLOB = "d1b693aeddd7d8dd816dc812c070ece8e78e4b01"
+        const val PINNED_SHA256 = "15d61398aac98b49a9397ce8a239431fbb58217bebf8f253c611ae61b7af0c98"
 
         private fun sha256(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256")
             .digest(bytes)
