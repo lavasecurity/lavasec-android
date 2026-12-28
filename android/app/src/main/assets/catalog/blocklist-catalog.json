@@ -135,7 +135,7 @@
       "category": "security",
       "license": "MIT",
       "license_text_url": null,
-      "source_url": "https://raw.githubusercontent.com/Phishing-Database/Phishing.Database/master/phishing-domains-ACTIVE.txt",
+      "source_url": "https://phish.co.za/latest/phishing-domains-ACTIVE.txt",
       "project_url": "https://github.com/Phishing-Database/Phishing.Database",
       "parse_format": "domain_list",
       "redistribution_mode": "source_url_only",

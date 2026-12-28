@@ -18,7 +18,7 @@
       "packageName": "com.lavasec.app"
     }
   },
-  "exportTreeSha256": "074a13c45a178a7131b7d7b2a90fa766c18ab4623186fcadb8f07a91e420666a",
+  "exportTreeSha256": "81d0ddc4a00ccda677959b6b10de8f47d5400819c5a5876e94d41c6fcafd1eb3",
   "files": [
     {
       "bytes": 258,
@@ -1689,16 +1689,16 @@
       "sha256": "6b5fd73325b41306f0771420c44fd39d758784055beefcea2766f03082d759a2"
     },
     {
-      "bytes": 20534,
+      "bytes": 20484,
       "mode": "100644",
       "path": "android/app/src/main/assets/catalog/blocklist-catalog.json",
-      "sha256": "73f9e145092a71f869df90b0b758949b3fa8453fe22d4b942503c8d8494d74c6"
+      "sha256": "15d61398aac98b49a9397ce8a239431fbb58217bebf8f253c611ae61b7af0c98"
     },
     {
       "bytes": 343,
       "mode": "100644",
       "path": "android/app/src/main/assets/catalog/blocklist-catalog.json.source.json",
-      "sha256": "66e7579d6580a67d60e2379336c714b22509a0d0701ed6d8cbcf81eca6a9dcd1"
+      "sha256": "d2113a914e9ba208af3a04032d37b0c96ec22605678d79691d43f4b4291ba886"
     },
     {
       "bytes": 22055,
@@ -1707,10 +1707,16 @@
       "sha256": "88e15e8fc80092830d58da54fe01897327b24dd689fc45090f6734e3ae9155b0"
     },
     {
-      "bytes": 313,
+      "bytes": 20534,
+      "mode": "100644",
+      "path": "android/app/src/main/assets/catalog/history/587c34de8ea62e3e0d48bd9932624ff59b37aa00.json",
+      "sha256": "73f9e145092a71f869df90b0b758949b3fa8453fe22d4b942503c8d8494d74c6"
+    },
+    {
+      "bytes": 670,
       "mode": "100644",
       "path": "android/app/src/main/assets/catalog/history/index.json",
-      "sha256": "60e2a553dd837dd719e5519cbb443849488d70d315b6a125dd470477dcd921c1"
+      "sha256": "18a3f30b4145d4e624ddf3e61c317bca147c2ea0ecc76fb584e4e51c173516bc"
     },
     {
       "bytes": 23712,
@@ -2124,7 +2130,7 @@
       "bytes": 8870,
       "mode": "100644",
       "path": "android/app/src/main/kotlin/com/lavasec/app/data/CatalogRepository.kt",
-      "sha256": "aed774f6d2fc749def2669613eee904f368a1aaf223dd14518dbb77ad020ea03"
+      "sha256": "990811ae9162a6561656ab9c7472438018169c2ab04079b4d962d902ac14fffc"
     },
     {
       "bytes": 6837,
@@ -4170,7 +4176,7 @@
       "bytes": 7312,
       "mode": "100644",
       "path": "android/app/src/test/kotlin/com/lavasec/app/data/CatalogRepositoryTest.kt",
-      "sha256": "0c81afae0c1641681637dae84b928031504e2cabc912d8c74d98bd2be920e781"
+      "sha256": "f03483317a90fadea3672758c788d51e4af843658244d3b78ce06cec44573c15"
     },
     {
       "bytes": 10190,
@@ -12874,7 +12880,7 @@
     }
   ],
   "generatedBy": "manual-reviewed-android-public-promotion/v1",
-  "internalSourceSha": "49dd95b1709a295177cf7806badd9c6fda8941cf",
+  "internalSourceSha": "1b3fda18f2ff93622f6b6efd1467c0b029d3beff",
   "schemaVersion": 2,
   "version": "2.3.1"
 }

@@ -6,6 +6,15 @@
       "blob": "d5b44dad805ee43e28dd19419b1340d557776aaf",
       "sha256": "88e15e8fc80092830d58da54fe01897327b24dd689fc45090f6734e3ae9155b0",
       "onboarding_recommended_source_ids": null
+    },
+    {
+      "asset_path": "catalog/history/587c34de8ea62e3e0d48bd9932624ff59b37aa00.json",
+      "blob": "587c34de8ea62e3e0d48bd9932624ff59b37aa00",
+      "sha256": "73f9e145092a71f869df90b0b758949b3fa8453fe22d4b942503c8d8494d74c6",
+      "onboarding_recommended_source_ids": [
+        "blocklistproject-basic",
+        "stevenblack-unified"
+      ]
     }
   ]
 }
