@@ -42,7 +42,7 @@ jobs:
       artifact_digest: ${{ steps.artifacts.outputs.artifact-digest }}
     steps:
       - name: Check out exact source
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -77,7 +77,7 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Set up Android SDK
-        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3.2.2
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
           packages: 'platform-tools'
       - name: Install pinned Android tools
@@ -93,7 +93,7 @@ jobs:
           cache: npm
           cache-dependency-path: android/react-native/package-lock.json
       - name: Set up Gradle dependency cache
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-provider: basic
       - name: Verify release contracts and source foundation
@@ -194,7 +194,7 @@ jobs:
       certificate: ${{ vars.FOSS_CERT_SHA256 }}
     steps:
       - name: Check out trusted signing verifier
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -204,7 +204,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
         with:
           packages: 'platform-tools'
       - run: sdkmanager "build-tools;36.0.0"
@@ -261,7 +261,7 @@ jobs:
       actions: read
     steps:
       - name: Check out trusted artifact verifier
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -293,11 +293,11 @@ jobs:
           python3 -m ci.android_release_artifacts unpack \
             --archive "$RUNNER_TEMP/release-assets.zip" --digest "$ARTIFACT_DIGEST" \
             --output "$RUNNER_TEMP/verified-release-assets"
-      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
         with:
           packages: 'platform-tools'
       - run: sdkmanager "build-tools;36.0.0"
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           artifact-ids: ${{ needs.sign_foss.outputs.artifact_id }}
           merge-multiple: true
@@ -376,7 +376,7 @@ jobs:
       artifact_digest: ${{ steps.artifacts.outputs.artifact-digest }}
     steps:
       - name: Check out trusted signing verifier
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -444,7 +444,7 @@ jobs:
       actions: read
     steps:
       - name: Check out trusted artifact verifier
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
