@@ -27,7 +27,9 @@ import com.lavasec.app.presentation.activity.ActivityUiState
 import com.lavasec.app.presentation.activity.DomainHistoryReasonUi
 import com.lavasec.app.presentation.activity.DomainHistoryRowUi
 import com.lavasec.app.presentation.activity.NetworkActivityRowUi
+import com.lavasec.app.presentation.activity.NetworkActivitySnapshot
 import com.lavasec.app.presentation.activity.TopDomainRowUi
+import com.lavasec.app.product.LOCAL_LOG_PAGE_SIZE
 import com.lavasec.app.product.activity.ActivityDateLens
 import com.lavasec.app.product.activity.DomainDecision
 import java.text.NumberFormat
@@ -51,7 +53,8 @@ internal sealed interface QueryOutcome {
 }
 
 /** Canonical `activity.query` payload: exact numeric counters plus the formatted local uptime. */
-internal data class ActivityQueryResult(val allowed: Long, val blocked: Long, val uptime: String)
+internal data class ActivityQueryResult(val allowed: Long, val blocked: Long, val uptime: String,
+    val buckets: JSONArray = JSONArray())
 
 /** Canonical `domains.query` row (Top Domains or Domain History). */
 internal data class DomainQueryRow(
@@ -98,6 +101,29 @@ internal class AndroidQueryResources(private val context: Context) : QueryResour
 }
 
 /**
+ * The newest [limit] rows, read through the owner's own pages. The shared screen has no paging
+ * request for this log, so the first page alone would hide everything after it.
+ *
+ * [loadMore] is false when the owner refused or failed a page: another read holds it, or the log was
+ * cleared. The rows already read are then the answer, and the screen's next poll asks again. A new
+ * event may send the owner back to its first page, so the number of pages asked for is bounded.
+ */
+internal suspend fun newestNetworkRows(
+    first: NetworkActivitySnapshot,
+    limit: Int,
+    loadMore: suspend () -> Boolean,
+    next: suspend (shown: NetworkActivitySnapshot) -> NetworkActivitySnapshot?,
+): List<NetworkActivityRowUi> {
+    var shown = first
+    var pagesLeft = 2 * limit / LOCAL_LOG_PAGE_SIZE
+    while (shown.rows.size < limit && shown.nextPageKey != null && pagesLeft-- > 0) {
+        if (!loadMore()) break
+        shown = next(shown) ?: break
+    }
+    return shown.rows.take(limit)
+}
+
+/**
  * Headless canonical query owner for the shared Activity / Top Domains / Domain History / Network
  * Activity / Nerd Stats screens. It reads the SAME owners the native surfaces use
  * ([MainProductViewModel]'s Activity state machine, live diagnostics sample and resolver selection) so
@@ -120,8 +146,6 @@ internal class ProductQueryOwner(
         expectedGeneration: Long? = null,
     ): QueryOutcome {
         val generation = readGeneration(expectedGeneration) ?: return QueryOutcome.Rejected(REASON_UNAVAILABLE)
-        // `hourly` selects the shared chart's bucket resolution; Android has no bucket sampler, so
-        // the exact digest counters are returned and the chart renders without fabricated bars.
         val lens = if (startSeconds == null && endSeconds == null) {
             null
         } else {
@@ -135,12 +159,25 @@ internal class ProductQueryOwner(
             val value = state.overview.valueOrLastGood() ?: return@awaitActivity null
             if (lens != null && !value.dateRange.matches(lens)) null else value
         } ?: return QueryOutcome.Rejected(REASON_UNAVAILABLE)
+        val hourlyBuckets = hourly && overview.dateRange.start == overview.dateRange.endInclusive
+        val label = if (hourlyBuckets) DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+            else DateTimeFormatter.ofPattern("MMM d", Locale.getDefault())
+        val formatter = label.withZone(ZoneId.of(overview.dateRange.zoneId))
+        val buckets = JSONArray()
+        for (bucket in overview.buckets) {
+            if (bucket.hourly != hourlyBuckets) continue
+            buckets.put(JSONObject().put("start", bucket.startMillis)
+                .put("label", formatter.format(Instant.ofEpochMilli(bucket.startMillis)))
+                .put("allowed", bucket.allowed).put("blocked", bucket.blocked)
+                .put("available", bucket.available).put("partial", bucket.partial))
+        }
         val counts = overview.counts
         return QueryOutcome.Value(
             ActivityQueryResult(
                 allowed = counts?.allowed ?: 0L,
                 blocked = counts?.blocked ?: 0L,
                 uptime = formatUptime(overview.localProtectionUptimeMillis),
+                buckets = buckets,
             ),
         )
     }
@@ -167,14 +204,19 @@ internal class ProductQueryOwner(
 
     suspend fun network(expectedGeneration: Long? = null): QueryOutcome {
         val generation = readGeneration(expectedGeneration) ?: return QueryOutcome.Rejected(REASON_NETWORK_UNAVAILABLE)
-        // There is no query argument for Network Activity; read the owner's current page. The
-        // Activity state machine already reloads on revision signals, so this never forces a
-        // duplicate network read per poll.
-        val snapshot = awaitActivity(generation) { state ->
-            state.networkActivity.valueOrLastGood()
-        } ?: return QueryOutcome.Rejected(REASON_NETWORK_UNAVAILABLE)
-        val rows = snapshot.rows.map(::networkRow)
-        return QueryOutcome.Value(rows)
+        // There is no query argument for Network Activity. The Activity state machine already
+        // reloads on revision signals, so this never forces a duplicate network read per poll.
+        val first = awaitActivity(generation) { it.networkActivity.valueOrLastGood() }
+            ?: return QueryOutcome.Rejected(REASON_NETWORK_UNAVAILABLE)
+        val rows = newestNetworkRows(
+            first = first,
+            limit = MAX_NETWORK_ROWS,
+            loadMore = { product.loadNextNetworkPage(generation) },
+            next = { shown -> awaitActivity(generation) { it.networkActivity.pageAfter(shown) } },
+        )
+        // The log can be turned off while its pages load. Rows read before that must not appear.
+        if (readGeneration(generation) == null || product.state.value.activity.networkActivity.valueOrLastGood() == null) return QueryOutcome.Rejected(REASON_NETWORK_UNAVAILABLE)
+        return QueryOutcome.Value(rows.map(::networkRow))
     }
 
     suspend fun stats(expectedGeneration: Long? = null): QueryOutcome {
@@ -595,6 +637,9 @@ internal class ProductQueryOwner(
         const val QUERY_TIMEOUT_MILLIS = 10_000L
         const val DEFAULT_DOMAIN_LIMIT = 30
         const val MAX_DOMAIN_LIMIT = 300
+
+        /** The rows iOS hands the same screen; an export still carries every retained row. */
+        const val MAX_NETWORK_ROWS = 1_000
         const val REASON_RANGE_UNAVAILABLE = "activity-range-unavailable"
         const val REASON_UNAVAILABLE = "activity-unavailable"
         const val REASON_DOMAINS_UNAVAILABLE = "domains-unavailable"
@@ -603,6 +648,15 @@ internal class ProductQueryOwner(
         const val REASON_DIAGNOSTICS_UNAVAILABLE = "diagnostics-unavailable"
     }
 }
+
+/** The page that replaced [shown], null while it is awaited, or an empty last page once the log is off. */
+internal fun ActivityContentState<NetworkActivitySnapshot>.pageAfter(shown: NetworkActivitySnapshot): NetworkActivitySnapshot? =
+    when (this) {
+        ActivityContentState.Disabled,
+        ActivityContentState.Unavailable,
+        -> NetworkActivitySnapshot(rows = emptyList(), nextPageKey = null)
+        else -> valueOrLastGood()?.takeIf { it != shown }
+    }
 
 private fun <T> ActivityContentState<T>.valueOrLastGood(): T? = when (this) {
     is ActivityContentState.Ready -> value
@@ -689,6 +743,7 @@ internal object ProductQueryWire {
             .put("allowed", value.allowed)
             .put("blocked", value.blocked)
             .put("uptime", value.uptime)
+            .put("buckets", value.buckets)
 
         is List<*> -> JSONArray().apply {
             value.forEach { row ->

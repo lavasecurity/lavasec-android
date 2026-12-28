@@ -666,14 +666,14 @@
       "sha256": "6b5fd73325b41306f0771420c44fd39d758784055beefcea2766f03082d759a2"
     },
     "android/app/src/main/assets/fonts/MaterialSymbolsRounded350.ttf": {
-      "bytes": 23624,
+      "bytes": 23712,
       "purpose": "Committed narration/font source asset; see adjacent license/provenance",
-      "sha256": "2c347e4a65fc0add15ac7f218b13fa6be0cb2a701c503d8f0241c390d0de3220"
+      "sha256": "fa1ab3237b46b6cf4042584ea047ff27ce81d7b6fbf70a9ef8ebaa1879dcc4d3"
     },
     "android/app/src/main/assets/fonts/MaterialSymbolsRounded350Filled.ttf": {
-      "bytes": 24752,
+      "bytes": 24856,
       "purpose": "Committed narration/font source asset; see adjacent license/provenance",
-      "sha256": "f035f4d00806a8f4bc56e653ddc50650c9b2ee1228b1e4d4f66d5d3d438b659c"
+      "sha256": "dee378ebd574a1b4ea50de386d7fb91825a49354ae37ce36b78a3c2568a36a26"
     },
     "android/react-native/canonical/assets/ExploreNarration/allowed-intro.de.caf": {
       "bytes": 22712,

@@ -19,7 +19,10 @@ internal class CredentialNetworkActivityRuntimeStore(
 ) : CredentialNetworkActivityStore, AutoCloseable {
     private val lock = Any()
     private var closed = false
+    private var loaded = persistence == null
     private var loadFailed = false
+    /** Days whose stored file still holds rows that [entries] has dropped. */
+    private val staleDays = sortedSetOf<Long>()
     private var currentRevision = 0L
     private var nextRowId = 1L
     private var nextContinuationEpoch = 1L
@@ -35,16 +38,32 @@ internal class CredentialNetworkActivityRuntimeStore(
     }
 
     init {
+        if (!retainExisting) {
+            try {
+                persistence?.clear()
+                loaded = true
+            } catch (_: Exception) {
+                loadFailed = true
+            }
+        }
+    }
+
+    /**
+     * Reads saved rows on first use, not with the graph: a week of history must not delay
+     * protection from starting.
+     */
+    private fun ensureLoaded() {
+        if (loaded || loadFailed) return
         try {
-            if (!retainExisting) persistence?.save(emptyList())
-            val loaded = if (retainExisting) persistence?.load().orEmpty() else emptyList()
-            val retained = NetworkActivityContract.normalize(loaded, checkedNow())
-            if (loaded != retained) persistence?.save(retained)
-            entries = retained
-            nextRowId = Math.addExact(loaded.maxOfOrNull { it.id } ?: 0L, 1L)
+            val saved = persistence?.load().orEmpty()
+            entries = NetworkActivityContract.normalize(saved, checkedNow())
+            noteRemoved(saved, entries)
+            nextRowId = Math.addExact(saved.maxOfOrNull { it.id } ?: 0L, 1L)
+            loaded = true
         } catch (_: Exception) {
             // Broken Activity storage must not prevent protection from starting. Reads stay
             // explicitly unavailable until a successful clear or a later graph reconstruction.
+            entries = emptyList()
             loadFailed = true
         }
     }
@@ -64,7 +83,7 @@ internal class CredentialNetworkActivityRuntimeStore(
         val id = nextRowId
         nextRowId = Math.addExact(nextRowId, 1L)
         val now = checkedNow()
-        val next = NetworkActivityContract.record(
+        val recording = NetworkActivityContract.recording(
             entries = entries,
             incoming = NetworkActivityEntry(
                 id = id,
@@ -74,8 +93,12 @@ internal class CredentialNetworkActivityRuntimeStore(
             ),
             nowEpochMillis = now,
         )
+        // Only the changed row is written. Dropped rows leave storage on the next read, or with
+        // their whole day when a new day's file is created.
+        recording.changed?.let { persistence?.append(it, now) }
+        val next = recording.entries
         if (next != entries) {
-            persistence?.save(next)
+            noteRemoved(entries, next)
             entries = next
             currentRevision = Math.addExact(currentRevision, 1L)
         }
@@ -88,12 +111,11 @@ internal class CredentialNetworkActivityRuntimeStore(
         checkReadable()
         val snapshot = request.token?.let(::reopenFrozenSnapshot) ?: freezeCurrentSnapshot()
         val before = request.token?.beforeExclusive
-        val remaining = if (before == null) {
-            snapshot.rows
-        } else {
-            snapshot.rows.filter { row -> row.isStrictlyBefore(before) }
-        }
-        val fetched = remaining.take(request.fetchLimit)
+        val fetched = snapshot.entries.asSequence()
+            .filter { before == null || it.isStrictlyBefore(before) }
+            .take(request.fetchLimit)
+            .map(::NetworkActivityRow)
+            .toList()
         val visible = fetched.take(request.pageSize)
         val next = if (fetched.size > request.pageSize) {
             val last = visible.last()
@@ -111,18 +133,20 @@ internal class CredentialNetworkActivityRuntimeStore(
         )
     }
 
-    /** Called under the shared export/privacy fence; a single bounded, pruned snapshot. */
-    fun exportSnapshot(): ByteArray = synchronized(lock) {
+    /** Called under the shared export/privacy fence; every row still inside retention. */
+    fun exportSnapshot(): NetworkActivityExport = synchronized(lock) {
         checkReadable()
-        freezeCurrentSnapshot()
-        NetworkActivityJson.encode(entries)
+        val rows = freezeCurrentSnapshot().entries
+        NetworkActivityExport { output -> NetworkActivityJson.write(rows, output) }
     }
 
     /** Explicit privacy clear. Even an already-empty clear advances the observable revision. */
     override fun clear(): Long = synchronized(lock) {
         check(!closed)
-        persistence?.save(emptyList())
+        persistence?.clear()
+        loaded = true
         loadFailed = false
+        staleDays.clear()
         entries = emptyList()
         frozen.clear()
         currentRevision = Math.addExact(currentRevision, 1L)
@@ -144,18 +168,21 @@ internal class CredentialNetworkActivityRuntimeStore(
         val now = checkedNow()
         val normalized = NetworkActivityContract.normalize(entries, now)
         if (normalized != entries) {
-            persistence?.save(normalized)
+            noteRemoved(entries, normalized)
             entries = normalized
             currentRevision = Math.addExact(currentRevision, 1L)
         }
+        if (staleDays.isNotEmpty()) {
+            persistence?.rewrite(staleDays, entries)
+            staleDays.clear()
+        }
         val epoch = nextContinuationEpoch
         nextContinuationEpoch = Math.addExact(nextContinuationEpoch, 1L)
-        val rows = entries.map(::NetworkActivityRow)
         return FrozenSnapshot(
-            rows = rows,
+            entries = entries,
             revision = currentRevision,
             cut = StableReadCut(
-                maxRowId = rows.maxOfOrNull(NetworkActivityRow::id) ?: 0L,
+                maxRowId = entries.maxOfOrNull(NetworkActivityEntry::id) ?: 0L,
                 capturedAtMillis = now,
                 continuationEpoch = epoch,
             ),
@@ -173,19 +200,27 @@ internal class CredentialNetworkActivityRuntimeStore(
         return snapshot
     }
 
-    private fun NetworkActivityRow.isStrictlyBefore(key: StableKey): Boolean =
-        timestampMillis < key.timestampMillis ||
-            (timestampMillis == key.timestampMillis && id < key.id)
+    private fun NetworkActivityEntry.isStrictlyBefore(key: StableKey): Boolean =
+        latestOccurrenceEpochMillis < key.timestampMillis ||
+            (latestOccurrenceEpochMillis == key.timestampMillis && id < key.id)
+
+    private fun noteRemoved(before: List<NetworkActivityEntry>, after: List<NetworkActivityEntry>) {
+        if (persistence == null) return
+        val kept = after.mapTo(HashSet()) { it.id }
+        before.forEach { if (it.id !in kept) staleDays += it.storageDay }
+    }
 
     private fun checkReadable() {
         check(!closed)
+        ensureLoaded()
         if (loadFailed) throw java.io.IOException("Retained Network Activity is unavailable")
     }
 
     private fun checkedNow(): Long = nowMillis().also { require(it >= 0L) }
 
     private data class FrozenSnapshot(
-        val rows: List<NetworkActivityRow>,
+        /** Shared with the live list, which is replaced and never changed in place. */
+        val entries: List<NetworkActivityEntry>,
         val revision: Long,
         val cut: StableReadCut,
     )

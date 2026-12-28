@@ -123,6 +123,9 @@ internal class ChainedEngineOwner(
     /** Whether the current session has completed a handshake and may carry traffic. */
     private var established = false
 
+    /** When the engine last saw the time. A new session starts with fresh timers. */
+    private var lastTimerPassAtSeconds: Int = nowSeconds()
+
     /**
      * Set when [shutdown] retires the current session (the driver superseded the attempt) while
      * the owner stays reusable; cleared by [replaceSession]. Distinct from [closed], which is
@@ -217,14 +220,31 @@ internal class ChainedEngineOwner(
     override fun tick(): Unit = dispatcher.run {
         if (closed || ended) return@run
         val now = nowSeconds()
-        val outcome = handleEngineResponses(session.tick())
-        if (outcome == EngineResponseOutcome.SESSION_ENDED) return@run
+        if (driveTimers(now) == EngineResponseOutcome.SESSION_ENDED) return@run
         refreshFromStats(now)
     }
 
-    /** Forces a handshake and emits whatever control datagram it produced. */
+    private fun driveTimers(now: Int): EngineResponseOutcome {
+        lastTimerPassAtSeconds = now
+        return handleEngineResponses(session.tick())
+    }
+
+    /**
+     * Forces a handshake and emits whatever control datagram it produced.
+     *
+     * Stale engine timers are caught up FIRST. The engine stamps a new handshake's start from the
+     * time its last `update_timers` cached, not from the clock, and that clock counts sleep
+     * (`CLOCK_BOOTTIME`). A handshake forced after the device slept would be recorded as started
+     * before the sleep, and the next pass would report `ConnectionExpired` once the sleep reached
+     * `REKEY_ATTEMPT_TIME` (90 s) for a session that was never asked to prove itself (iOS #993).
+     * A pass that itself ends the session has already reported the end.
+     */
     override fun forceHandshake(): Unit = dispatcher.run {
         if (closed || ended) return@run
+        val now = nowSeconds()
+        if (now - lastTimerPassAtSeconds >= TIMER_FRESHNESS_BOUND_SECONDS &&
+            driveTimers(now) == EngineResponseOutcome.SESSION_ENDED
+        ) return@run
         handleEngineResponses(session.forceHandshake())
     }
 
@@ -318,6 +338,7 @@ internal class ChainedEngineOwner(
         }
         val previous = session
         session = replacement
+        lastTimerPassAtSeconds = nowSeconds()
         ended = false
         established = false
         lastStats = null
@@ -568,6 +589,12 @@ internal class ChainedEngineOwner(
         /** Shared empty source for an engine drain and for an unsurfaced peer address. */
         val EMPTY_BYTES = ByteArray(0)
 
+        /**
+         * How stale the engine's timers may be when a handshake is forced. The clock floors to
+         * whole seconds, so a difference of two is first true past one real second: four of the
+         * driver's 250 ms ticks, which jitter never reaches and a real stall does.
+         */
+        const val TIMER_FRESHNESS_BOUND_SECONDS = 2
     }
 }
 

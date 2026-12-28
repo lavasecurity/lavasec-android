@@ -33,7 +33,7 @@ Record the exact immutable identities in the F25 ledger header and here. Never a
 | Infra plan 309 / backend | compatible B24 protected release path revision | `—` |
 | Shared RN / canonical | frozen canonical revision used by this continuation | `3bd86116f0d12595965df03cf634066d393b4896` |
 | Release controller (`release/android/` in `lavasecurity/lavasec-android-internal`) | same immutable SHA as Android source and `tag-release.yml`; recorded as `runner_sha` / `controller_sha` | `—` |
-| Release notes | `release-notes/en-US.txt`, nonempty, ≤ 500 chars, no control chars except LF | `—` |
+| Release notes | `release-notes/en-US.txt` plus private `release/android/qa-notes.txt`, nonempty, ≤ 500 chars total, no control chars except LF | `—` |
 | Signing lineage | Play app-signing lineage + upload certificate identity (public fingerprints only) | `—` |
 | Toolchain | JDK 21, Node 22, Android SDK 36, NDK 27.2.12479018, CMake 3.30.5 | as pinned by the controller |
 
@@ -49,8 +49,15 @@ commit as the source. The signing and upload jobs use the protected `play-intern
    source SHA. The protected `play-internal` environment must have its approved upload-key and WIF
    configuration before signing or Play upload. The operator must explicitly authorize the
    qualification build/sign and any internal-track upload; those approvals do not grant M3 acceptance.
-2. Review `release-notes/en-US.txt` in that exact source commit and confirm the byte binding with
-   `python3 ci/release_notes.py release-notes/en-US.txt`.
+2. Review both note files in that commit. Check the same combined bytes as the tag workflow.
+
+   ```sh
+   notes=$(mktemp)
+   cat release-notes/en-US.txt release/android/qa-notes.txt > "$notes" &&
+     python3 ci/release_notes.py "$notes"
+   rm -f "$notes"
+   ```
+
 3. Push a fresh strict `vX.Y.Z-rcN` tag whose peeled commit equals `origin/main`. The tag-push workflow
    requires that commit to equal `github.sha`, validates the declared version and all three exact-source
    CI runs, and binds the checked-in release-note bytes. The closed policy fixes `channel=internal`,

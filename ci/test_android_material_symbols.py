@@ -87,6 +87,17 @@ class MaterialSymbolsTest(unittest.TestCase):
         inline_points = dict(re.findall(r'"([^"]+)":"\\u([0-9a-fA-F]{4})"', inline))
         self.assertEqual(set(aliases), set(native_points))
         self.assertEqual(native_points, inline_points)
+        # Assert the actual codepoints so a missing key or a valid but misleading
+        # mapping (such as the payment symbol for System DNS) fails the check.
+        expected = {
+            'minus.circle.fill': 'f08f',  # do_not_disturb_on in the filled face
+            's.circle': 'e875',           # dns
+            'eyeglasses': 'f6ee',         # eyeglasses
+            'hammer': 'ea59',             # hardware
+        }
+        for alias, codepoint in expected.items():
+            with self.subTest(alias=alias):
+                self.assertEqual(codepoint, inline_points.get(alias))
         self.assertEqual((ICONS / 'MaterialSymbols-LICENSE.txt').read_bytes(),
                          (ASSETS / 'licenses/MATERIAL-SYMBOLS-LICENSE').read_bytes())
 

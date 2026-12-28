@@ -23,9 +23,9 @@ class AndroidReleasePolicyTest(unittest.TestCase):
         self.policy = load_policy_module()
 
     def test_gradle_export_and_preflight_share_one_aligned_version(self) -> None:
-        self.assertEqual(("2.2.3", 202_039_999), self.policy.release_defaults())
-        self.assertEqual(202_030_003, self.policy.version_code("internal", "v2.2.3-rc3"))
-        self.assertEqual(202_039_999, self.policy.version_code("external", "v2.2.3"))
+        self.assertEqual(("2.3.1", 203_019_999), self.policy.release_defaults())
+        self.assertEqual(203_010_003, self.policy.version_code("internal", "v2.3.1-rc3"))
+        self.assertEqual(203_019_999, self.policy.version_code("external", "v2.3.1"))
 
     def test_internal_accepts_strict_rc_tags(self) -> None:
         for tag in ("v0.1.0-rc1", "v12.34.56-rc789"):

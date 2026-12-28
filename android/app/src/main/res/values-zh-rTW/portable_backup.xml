@@ -5,7 +5,7 @@
     <string name="portable_backup_password_confirm">確認密碼</string>
     <string name="portable_backup_password_invalid">請使用至少8個字元，並包含至少一個數字和一個符號。兩次輸入的密碼必須一致。</string>
     <string name="portable_backup_import_password">請輸入匯出此檔案時使用的密碼。不需要帳戶或網際網路連線。</string>
-    <string name="portable_backup_export_summary">備份包含經過加密的篩選器、規則、來源URL、DNS端點、保留偏好設定及已解鎖的 Lava Guard。端點URL可能包含網路驗證資訊。不包含帳戶權杖、購買資訊、私密金鑰或活動歷程記錄。請妥善保管密碼，Lava無法找回密碼。Play版與FOSS版不會自動共用資料。安裝FOSS版不會取消Play訂閱。</string>
+    <string name="portable_backup_export_summary">備份包含經過加密的篩選器、規則、來源URL、DNS端點、保留偏好設定及已解鎖的 Lava Guard。端點URL可能包含網路驗證資訊。不包含帳戶權杖、購買資訊、私密金鑰或活動歷程記錄。請妥善保管復原詞組，Lava無法找回復原詞組。Play版與FOSS版不會自動共用資料。安裝FOSS版不會取消Play訂閱。</string>
     <string name="portable_backup_restore_summary">請檢查此檔案中的設定。離線時也可以儲存加密檔案以供稍後還原。套用設定可能需要下載來源檔案，並受此版本的功能限制。此裝置的保護狀態維持不變。帳號、購買記錄、私密金鑰和歷史記錄不會轉移。</string>
     <string name="portable_backup_restore_now">立即還原</string>
     <string name="portable_backup_save_for_later">儲存以供稍後還原</string>

@@ -567,7 +567,6 @@
     <string name="network_activity_stays_local">Bleibt auf diesem Gerät</string>
     <string name="network_activity_privacy_detail">Ein lokales Protokoll der Verbindungs- und Schutzereignisse auf diesem Gerät. Wir bekommen es nur, wenn du es an einen Fehlerbericht hängst.</string>
     <string name="network_activity_retention">Wird 7 Tage lang auf diesem Gerät aufbewahrt.</string>
-    <string name="network_activity_retention_count">Es werden bis zu %1$s Einträge aufbewahrt.</string>
     <string name="network_activity_empty">Noch keine Netzwerkaktivität</string>
     <string name="network_activity_disabled_detail">Gespeicherte Netzwerkaktivitäts-Einträge werden gelöscht und neue Netzwerkaktivitäts-Einträge werden nicht gespeichert.</string>
     <string name="network_activity_clear_title">Lokale Netzwerkaktivität löschen?</string>

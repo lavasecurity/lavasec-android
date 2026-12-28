@@ -24,6 +24,10 @@ object LavaSpacing {
     val md = 12.dp
     val lg = 16.dp
     val xl = 18.dp
+    val infoPanelHorizontalInset = 16.dp
+    val infoPanelVerticalInset = 12.dp
+    val explanationToLink = 8.dp
+    val quietLinkInteractionInset = 12.dp
     val screenHorizontal = 18.dp
     val screenTop = 16.dp
     val screenBottom = 96.dp

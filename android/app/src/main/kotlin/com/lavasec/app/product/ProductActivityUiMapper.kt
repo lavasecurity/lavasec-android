@@ -127,6 +127,7 @@ object ProductActivityUiMapper {
     }
 
     private fun overview(summary: ActivitySummary): ActivityOverviewSnapshot = ActivityOverviewSnapshot(
+        buckets = summary.digest.buckets,
         dateRange = summary.dateLens.toUi(),
         counts = summary.digest.takeIf { summary.countsAndUptimeAvailable }
             ?.let { ActivityCountSnapshot(it.allowedCount, it.blockedCount) },

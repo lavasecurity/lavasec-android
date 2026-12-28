@@ -1,5 +1,6 @@
 package com.lavasec.app.product.activity
 
+import com.lavasec.app.foundation.activity.ActivityCountBucket
 import com.lavasec.app.foundation.activity.ActivityDateRangePolicy
 import com.lavasec.app.foundation.activity.NetworkActivityEntry
 import com.lavasec.app.foundation.filter.FilterDecisionReason
@@ -79,6 +80,7 @@ data class ActivityDigest(
     val allowedCount: Long,
     val blockedCount: Long,
     val localProtectionUptimeMillis: Long,
+    val buckets: List<ActivityCountBucket> = emptyList(),
 ) {
     init {
         require(allowedCount >= 0L)

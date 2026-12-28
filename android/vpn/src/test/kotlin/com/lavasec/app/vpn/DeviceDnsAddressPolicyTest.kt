@@ -36,6 +36,21 @@ class DeviceDnsAddressPolicyTest {
         assertImmutable(nonCellular)
     }
 
+    @Test
+    fun `IPv6 cellular bootstrap preserves every configured literal and leaves dual stack and WiFi unchanged`() {
+        val peers = listOf("1.1.1.1", "1.0.0.1", "2606:4700:4700::1111", "2606:4700:4700::1001")
+            .map(InetAddress::getByName)
+        val ipv6 = listOf(InetAddress.getByName("2001:db8::53"))
+        val selected = DeviceDnsAddressPolicy.bootstrapOrder(peers, true, ipv6)
+        assertEquals(listOf(peers[2], peers[0], peers[1], peers[3]), selected)
+        assertImmutable(selected)
+        assertEquals(peers, DeviceDnsAddressPolicy.bootstrapOrder(peers, false, ipv6))
+        assertEquals(peers, DeviceDnsAddressPolicy.bootstrapOrder(peers, true, ipv6 + peers.first()))
+        assertEquals(peers, DeviceDnsAddressPolicy.bootstrapOrder(peers, true, emptyList()))
+        assertEquals(peers.take(2), DeviceDnsAddressPolicy.bootstrapOrder(peers.take(2), true, ipv6))
+        assertEquals(emptyList<InetAddress>(), DeviceDnsAddressPolicy.bootstrapOrder(emptyList(), true, ipv6))
+    }
+
     @Suppress("UNCHECKED_CAST")
     private fun assertImmutable(values: List<InetAddress>) {
         try {

@@ -32,15 +32,17 @@ object FeedbackRedactor {
         return result
     }
 
-    private val EMAIL = Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")
-    private val URL = Regex("(https?://)([A-Za-z0-9.-]+)(/[^\\s]*)", RegexOption.IGNORE_CASE)
+    private val EMAIL = Regex(
+        "[A-Za-z0-9._%+-]+@(?:[A-Za-z0-9_-]+\\.)+(?:(?=[A-Za-z0-9-]*_)[A-Za-z0-9_-]+|[A-Za-z]{2,})",
+    )
+    private val URL = Regex("(https?://)([A-Za-z0-9._-]+)(/[^\\s]*)", RegexOption.IGNORE_CASE)
     // Hostname detection must not depend on a TLD allowlist: any valid suffix is
     // redacted, so a bare domain like "customer.example.nl" is caught too. The
-    // final label is purely alphabetic and 2-63 characters (the hostname rule),
-    // preceded by at least one dotted label; "i.e." and "e.g." stay human prose.
+    // final label is letters (2-63 characters) or has an underscore, preceded by
+    // at least one dotted label; "i.e.", "e.g." and versions stay human prose.
     private val HOSTNAME = Regex(
-        "(?<![A-Za-z0-9])(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+" +
-            "[A-Za-z]{2,63}(?![A-Za-z0-9])",
+        "(?<![A-Za-z0-9_])(?:[A-Za-z0-9_](?:[A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?\\.)+" +
+            "(?:(?=[A-Za-z0-9-]*_)[A-Za-z0-9_-]{0,62}[A-Za-z0-9_]|[A-Za-z]{2,63})(?![A-Za-z0-9_])",
         RegexOption.IGNORE_CASE,
     )
     private val IPV4 = Regex("\\b\\d{1,3}(?:\\.\\d{1,3}){3}\\b")

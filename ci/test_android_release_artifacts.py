@@ -280,9 +280,10 @@ class AndroidReleaseArtifactsTest(unittest.TestCase):
 class AndroidReleaseWorkflowTest(unittest.TestCase):
     def test_all_release_jobs_use_standard_github_runners_and_build_is_unprivileged(self):
         source = (ROOT / ".github/workflows/android-release.yml").read_text()
-        self.assertEqual(["ubuntu-24.04"] * 4, re.findall(r"runs-on: (.+)", source))
-        build, protected = source.split("\n  sign_play:", 1)
-        signer, draft = protected.split("\n  draft:", 1)
+        self.assertEqual(["ubuntu-24.04"] * 5, re.findall(r"runs-on: (.+)", source))
+        build, protected = source.split("\n  sign_foss:", 1)
+        draft, protected = protected.split("\n  publish_foss:", 1)[1].split("\n  sign_play:", 1)
+        signer, attach = protected.split("\n  attach_play:", 1)
         for forbidden in ("secrets.", "environment:", "id-token:", "contents: write", "gh release create"):
             self.assertNotIn(forbidden, build)
         self.assertIn("github.repository == 'lavasecurity/lavasec-android'", build)
@@ -304,12 +305,24 @@ class AndroidReleaseWorkflowTest(unittest.TestCase):
         self.assertIn("RELEASE_TAG: ${{ github.ref_name }}", draft)
         self.assertNotIn("needs.build.outputs.source_sha", draft)
         self.assertNotIn("needs.build.outputs.tag", draft)
-        self.assertIn("needs: [build, sign_play, sign_foss]", draft)
-        self.assertIn("needs.sign_play.outputs.artifact_digest", draft)
-        self.assertNotIn("secrets.", draft)
-        self.assertLess(draft.index("android_play_signing unpack-signed"), draft.index("gh release create"))
-        for forbidden in ("--clobber", "google-github-actions/auth", "upload_to_play_store", "./gradlew", "npm ci"):
-            self.assertNotIn(forbidden, draft)
+        self.assertIn("needs: [build, sign_foss]", draft)
+        self.assertIn("needs.build.outputs.artifact_digest", draft)
+        self.assertLess(draft.index("android_release_artifacts unpack"), draft.index("gh release create"))
+        self.assertLess(draft.index("ci.android_distribution existing"), draft.index("gh release create"))
+        self.assertEqual(2, draft.count("if: ${{ steps.existing.outputs.published != 'true' }}"))
+        # Play joins an existing FOSS release; it can neither create nor replace one.
+        self.assertIn("needs: [build, publish_foss, sign_play]", attach)
+        self.assertIn("github.event_name == 'push'", attach)
+        self.assertIn("needs.build.outputs.mode == 'tag'", attach)
+        self.assertIn("needs.sign_play.outputs.artifact_digest", attach)
+        self.assertNotIn("gh release create", attach)
+        order = [attach.index(step) for step in ("android_play_signing unpack-signed", "ci.android_distribution play",
+                                                 "gh release upload", "ci.android_distribution verify-play")]
+        self.assertEqual(sorted(order), order)
+        for job in (draft, attach):
+            self.assertNotIn("secrets.", job)
+            for forbidden in ("--clobber", "google-github-actions/auth", "upload_to_play_store", "./gradlew", "npm ci"):
+                self.assertNotIn(forbidden, job)
         self.assertIn("retention-days: 1", build)
         self.assertIn("--no-build-cache", build)
 

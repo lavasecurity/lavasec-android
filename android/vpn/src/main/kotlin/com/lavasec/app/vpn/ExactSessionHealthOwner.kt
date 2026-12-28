@@ -68,11 +68,20 @@ data class VpnHealthStatus(
     val notificationEvidence: VpnHealthNotificationEvidence = VpnHealthNotificationEvidence(),
     val droppedPrivateTelemetryCount: Long = 0L,
     val smokeProbeFailureCount: Int = 0,
+    val actionableSmokeFailures: Int = 0,
+    val lastSmokeFailureReason: ResolverFailureReason? = null,
     val diagnostics: VpnSessionDiagnostics = VpnSessionDiagnostics(),
     val chainedDiagnostics: com.lavasec.app.vpn.chained.ChainedNerdDiagnostics? = null,
     /** Surface-only platform evidence, absent for a chained or unobserved runtime. */
     val internetValidated: Boolean? = null,
-)
+) {
+    val assessment get() = if (health.isConnected && health.networkAvailable &&
+        health.activeFallback == ProtectionFallback.NONE &&
+        actionableSmokeFailures >= ProtectionHealthPolicy.RECONNECT_FAILURE_THRESHOLD &&
+        lastSmokeFailureReason?.isActionableTransportFailure() == true) {
+        health.copy(requiresReconnect = true).assessment
+    } else health.assessment
+}
 
 internal class ExactVpnHealthState {
     private val lock = ReentrantLock()
@@ -150,8 +159,9 @@ internal class ExactSessionHealthOwner(
             deviceResolverEpoch = devicePrimaryEpoch
             if (primaryEpoch == null || current?.primaryResolverIdentity != next.primaryResolverIdentity ||
                 current?.networkGeneration != next.networkGeneration) {
-                status = status.copy(smokeProbeFailureCount = 0)
+                status = status.copy(smokeProbeFailureCount = 0, actionableSmokeFailures = 0, lastSmokeFailureReason = null)
             }
+            status = status.copy(actionableSmokeFailures = 0, lastSmokeFailureReason = null)
             primaryResolverEpoch = primaryEpoch
             // Organic evidence belongs to this installed network/engine, including reconnects.
             lastOrganicPrimaryAnswerAtMillis = null
@@ -188,7 +198,7 @@ internal class ExactSessionHealthOwner(
                 status = status.copy(internetValidated = null)
                 deviceResolverReconnectEpisode = null
                 lastOrganicPrimaryAnswerAtMillis = null
-                status = status.copy(smokeProbeFailureCount = 0)
+                status = status.copy(smokeProbeFailureCount = 0, actionableSmokeFailures = 0, lastSmokeFailureReason = null)
             }
             reduceLocked(ProtectionHealthObservation.ConnectionChanged(connected))
             advanceLocked()
@@ -225,6 +235,9 @@ internal class ExactSessionHealthOwner(
                 if (evidence.queryId !in priorQueryIds && evidence.queryId in status.health.recentResolverQueryIds) {
                     status = status.copy(diagnostics = status.diagnostics.query(evidence, observedAt))
                     updateDeviceReconnectEpisodeLocked(current, evidence)
+                    if (evidence.primaryWasServed() || evidence.tierObservations.firstOrNull()?.peerLivenessOnly == true) {
+                        status = status.copy(actionableSmokeFailures = 0)
+                    }
                     if (primaryAnswerBearing && primaryResolverEpoch != null &&
                         evidence.primaryWasServed() &&
                         evidence.successfulFallback == ProtectionFallback.NONE && status.health.isConnected
@@ -235,7 +248,7 @@ internal class ExactSessionHealthOwner(
             }
             if (
                 resolverQueryEvidence != null &&
-                status.health.assessment.severity == ProtectionHealthSeverity.DNS_SLOW
+                status.assessment.severity == ProtectionHealthSeverity.DNS_SLOW
             ) {
                 status = status.copy(
                     notificationEvidence = status.notificationEvidence.copy(
@@ -372,14 +385,24 @@ internal class ExactSessionHealthOwner(
             updateNotificationEvidenceLocked(evidence, observedAt)
             updateDeviceReconnectEpisodeLocked(current, evidence)
             val served = evidence.primaryWasServed()
-            status = status.copy(smokeProbeFailureCount = if (served) 0
-                else if (neutral) status.smokeProbeFailureCount
-                else ResolverSmokeProbeCadence.nextFailureCount(status.smokeProbeFailureCount))
+            if (peerLivenessOnly) status = status.copy(actionableSmokeFailures = 0, lastSmokeFailureReason = null)
+            if (!neutral) {
+                status = status.copy(
+                    smokeProbeFailureCount = if (served) 0 else ResolverSmokeProbeCadence.nextFailureCount(status.smokeProbeFailureCount),
+                    actionableSmokeFailures = when {
+                        served -> 0
+                        evidence.primaryFailureReason?.isActionableTransportFailure() == true ->
+                            ResolverSmokeProbeCadence.nextFailureCount(status.actionableSmokeFailures)
+                        else -> status.actionableSmokeFailures
+                    },
+                    lastSmokeFailureReason = if (served) null else evidence.primaryFailureReason,
+                )
+            }
             if (served) {
                 deviceResolverReconnectEpisode = null
             } else if (!neutral && deviceResolverEpoch == epoch &&
                 status.smokeProbeFailureCount >= ProtectionHealthPolicy.RECONNECT_FAILURE_THRESHOLD &&
-                status.health.assessment.severity == ProtectionHealthSeverity.NEEDS_RECONNECT) {
+                status.assessment.severity == ProtectionHealthSeverity.NEEDS_RECONNECT) {
                 deviceResolverReconnectEpisode = current.primaryResolverIdentity
             }
             if (!neutral) reconnect = reconnectIfAdmittedLocked(current.engineGeneration, observedAt)
@@ -405,9 +428,6 @@ internal class ExactSessionHealthOwner(
         if (rawPrimary?.outcome == com.lavasec.app.foundation.health.ResolverTierDiagnosticOutcome.NOT_ATTEMPTED) return
         if (rawPrimary?.peerLivenessOnly == true) { deviceResolverReconnectEpisode = null; return }
         if (rawPrimary?.outcome == com.lavasec.app.foundation.health.ResolverTierDiagnosticOutcome.ANSWERED) return
-        if (evidence.primaryWasServed()) {
-            status = status.copy(smokeProbeFailureCount = 0)
-        }
         if (deviceResolverEpoch == null) return
         if (evidence.primaryWasServed()) {
             deviceResolverReconnectEpisode = null
@@ -416,7 +436,7 @@ internal class ExactSessionHealthOwner(
             evidence.primaryFailureReason?.isActionableTransportFailure() == true &&
             status.health.isConnected && status.health.networkAvailable &&
             status.health.consecutiveResolverFailures >= ProtectionHealthPolicy.RECONNECT_FAILURE_THRESHOLD &&
-            status.health.assessment.severity == ProtectionHealthSeverity.NEEDS_RECONNECT
+            status.assessment.severity == ProtectionHealthSeverity.NEEDS_RECONNECT
         ) {
             deviceResolverReconnectEpisode = current.primaryResolverIdentity
         }
@@ -534,7 +554,7 @@ internal class ExactSessionHealthOwner(
         reconnectAttempts = TunnelSelfReconnectPolicy.prunedAttemptTimes(reconnectAttempts, now)
         return when (
             TunnelSelfReconnectPolicy.decision(
-                assessment = status.health.assessment,
+                assessment = status.assessment,
                 protectionEnabled = true,
                 recoveryArmed = status.health.isConnected,
                 restartReason = TunnelSelfReconnectPolicy.RestartReason.WEDGE,
@@ -581,11 +601,11 @@ private fun ResolverFailureReason.isActionableTransportFailure(): Boolean = when
     ResolverFailureReason.MISMATCH_LIMIT,
     ResolverFailureReason.INVALID_RESPONSE,
     ResolverFailureReason.OVERSIZED_RESPONSE,
-    ResolverFailureReason.HTTP_STATUS,
     ResolverFailureReason.HTTP_CONTENT_TYPE,
     ResolverFailureReason.TLS_FAILED,
     -> true
 
+    ResolverFailureReason.HTTP_STATUS,
     ResolverFailureReason.BACKED_OFF,
     ResolverFailureReason.CANCELLED,
     ResolverFailureReason.STALE_EPOCH,

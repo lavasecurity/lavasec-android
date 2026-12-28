@@ -341,6 +341,7 @@ PRODUCT_FORBIDDEN_QUALIFIED_PREFIXES = (
 )
 PRODUCT_ALLOWED_FOUNDATION_TYPES = frozenset(
     {
+        "com.lavasec.app.foundation.activity.ActivityCountBucket",
         "com.lavasec.app.foundation.activity.ActivityDateRangePolicy",
         "com.lavasec.app.foundation.activity.NetworkActivityContract",
         "com.lavasec.app.foundation.activity.NetworkActivityEntry",
@@ -1054,6 +1055,12 @@ def extract_block(source: str, block_name: str) -> str | None:
     return None
 
 
+def canonical_foss_identity(block: str) -> bool:
+    lines = [line.strip() for line in block.splitlines()]
+    return (lines.count('val qa = providers.gradleProperty("lavaFossQa").orNull == "true"') == 1
+            and lines.count('applicationIdSuffix = if (qa) ".foss.qa" else ".foss"') == 1)
+
+
 def exact_assignment(
     source: str,
     property_name: str,
@@ -1206,11 +1213,11 @@ def verify_module_builds(root: Path, contract: dict[str, object], errors: list[s
     debug = extract_block(builds, "debug") if builds is not None else ""
     exact_assignment(debug or "", "applicationIdSuffix", f'"{contract["debugApplicationIdSuffix"]}"', app_relative, errors)
     suffixes = re.findall(r'(?m)^\s*applicationIdSuffix\s*=\s*("[^"\r\n]*")\s*$', app)
-    if sorted(suffixes) != ['".debug"', '".foss"']:
+    if suffixes != ['".debug"'] or len(re.findall(r"(?m)^\s*applicationIdSuffix\s*=", app)) != 2:
         errors.append(f"{app_relative} must assign only the canonical debug/FOSS package suffixes")
     flavors = extract_block(app, "productFlavors")
     foss = extract_block(flavors, 'create("foss")') if flavors is not None else None
-    if foss is None or 'applicationIdSuffix = ".foss"' not in foss:
+    if not canonical_foss_identity(foss or ""):
         errors.append(f"{app_relative} must keep the explicit FOSS application identity")
     required_version_lines = (
         'providers.gradleProperty("lavasecVersionName").orElse(releaseVersion.getProperty("versionName"))',
@@ -1951,14 +1958,14 @@ def verify_manifest(root: Path, errors: list[str]) -> None:
     try:
         play_manifest = ET.parse(root / play_relative).getroot()
     except (OSError, ET.ParseError) as exc:
-        errors.append(f"{play_relative} must contain the Play-only OAuth surface: {exc}")
+        errors.append(f"{play_relative} must contain the credential provider query: {exc}")
         return
     play_application = play_manifest.find("application")
     if (play_manifest.tag != "manifest" or play_manifest.attrib or
         [item.tag for item in play_manifest] != ["queries", "application"] or
         play_application is None or play_application.attrib or
-        [item.tag for item in play_application] != ["activity", "activity"]):
-        errors.append(f"{play_relative} must retain exactly the Play-only OAuth activities and credential provider query")
+        len(play_application) != 0):
+        errors.append(f"{play_relative} must retain only the credential provider query and no login components")
         return
     queries = play_manifest.findall("queries")
     if (len(queries) != 1 or queries[0].attrib or len(queries[0]) != 1 or
@@ -1969,28 +1976,13 @@ def verify_manifest(root: Path, errors: list[str]) -> None:
     if len(application.findall("activity")) != 2:
         errors.append(f"{relative} must exclude account activities from shared/FOSS source")
     activities = play_application.findall("activity") + application.findall("activity")
-    canonical_oauth_browser_activity = {
-        android("name"): ".account.AppleOAuthBrowserActivity",
-        android("exported"): "false",
-        android("excludeFromRecents"): "true",
-        android("theme"): "@android:style/Theme.Translucent.NoTitleBar",
-    }
-    canonical_oauth_callback_activity = {
-        android("name"): ".account.AppleOAuthCallbackActivity",
-        android("exported"): "true",
-        android("excludeFromRecents"): "true",
-        android("noHistory"): "true",
-        android("theme"): "@android:style/Theme.Translucent.NoTitleBar",
-    }
     canonical_main_activity = {
         android("name"): ".MainActivity",
         android("exported"): "true",
         android("launchMode"): "singleTop",
         android("relinquishTaskIdentity"): "true",
     }
-    # MainActivity owns product deep links. The only other VIEW/BROWSABLE owner
-    # is the exact package-scoped Apple OAuth callback below. RN remains the
-    # sole launcher, with no browsable/view routes or arbitrary intent filters.
+    # MainActivity owns all product links. RN is the sole launcher.
     canonical_react_activity = {
         android("name"): ".reactnative.LavaReactActivity",
         android("exported"): "true",
@@ -2002,8 +1994,6 @@ def verify_manifest(root: Path, errors: list[str]) -> None:
         android("windowSoftInputMode"): "adjustResize",
     }
     canonical_activities = [
-        canonical_oauth_browser_activity,
-        canonical_oauth_callback_activity,
         canonical_main_activity,
         canonical_react_activity,
     ]
@@ -2016,41 +2006,14 @@ def verify_manifest(root: Path, errors: list[str]) -> None:
     ):
         errors.append(
             f"{relative} manifest activity attributes and order must retain exactly "
-            "the unexported Apple OAuth browser, narrow exported Apple OAuth callback, "
             "exported singleTop .MainActivity, and DayNight RN launcher"
         )
         return
-    browser_activity, callback_activity, main_activity, react_activity = activities
+    main_activity, react_activity = activities
     expected_component_order = [
         "provider", "provider", "provider", "provider", "receiver",
         "activity", "activity",
     ]
-    if len(browser_activity) != 0:
-        errors.append(f"{relative} Apple OAuth browser must have no children or intent filters")
-    expected_callback_filters = [({}, [
-        ("action", {android("name"): "android.intent.action.VIEW"}),
-        ("category", {android("name"): "android.intent.category.DEFAULT"}),
-        ("category", {android("name"): "android.intent.category.BROWSABLE"}),
-        ("data", {
-            android("scheme"): "${applicationId}.auth",
-            android("host"): "oauth",
-            android("pathPrefix"): "/apple/",
-        }),
-    ])]
-    actual_callback_filters = [
-        (item.attrib, [(child.tag, child.attrib) for child in item])
-        for item in callback_activity.findall("intent-filter")
-    ]
-    callback_filter_valid = (
-        len(callback_activity) == 1
-        and actual_callback_filters == expected_callback_filters
-        and all(len(child) == 0 for child in callback_activity[0])
-    )
-    if not callback_filter_valid:
-        errors.append(
-            f"{relative} Apple OAuth callback must contain exactly one canonical "
-            "package-scheme oauth /apple/ intent filter"
-        )
     expected_launcher_filters = [({}, [
         ("action", {android("name"): "android.intent.action.MAIN"}),
         ("category", {android("name"): "android.intent.category.LAUNCHER"}),
@@ -2101,7 +2064,7 @@ def verify_manifest(root: Path, errors: list[str]) -> None:
 
     additional_ingress_owners = []
     for component in application:
-        if component is main_activity or (component is callback_activity and callback_filter_valid):
+        if component is main_activity:
             continue
         for item in component.findall("intent-filter"):
             actions = {
@@ -2120,7 +2083,7 @@ def verify_manifest(root: Path, errors: list[str]) -> None:
     if additional_ingress_owners:
         errors.append(
             f"{relative} must not declare a VIEW or BROWSABLE intent filter outside "
-            "the canonical .MainActivity and exact Apple OAuth callback; "
+            "the canonical .MainActivity; "
             f"found {additional_ingress_owners}"
         )
 

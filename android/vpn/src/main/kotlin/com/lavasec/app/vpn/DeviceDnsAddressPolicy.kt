@@ -25,6 +25,23 @@ object DeviceDnsAddressPolicy {
         )
     }
 
+    // A cellular network advertising only IPv6 DNS is a hint, never a proof of
+    // reachability. Try one native IPv6 literal first and retain all other peers
+    // in order, including IPv4 for translation or fallback. Do not change the
+    // stored resolver identity, add addresses, or reorder OS hostname lookups.
+    internal fun bootstrapOrder(
+        addresses: List<InetAddress>,
+        isCellular: Boolean,
+        networkDns: List<InetAddress>,
+    ): List<InetAddress> {
+        if (!isCellular || addresses.firstOrNull() !is Inet4Address ||
+            networkDns.none { it is Inet6Address && isUsable(it) } ||
+            networkDns.any { it is Inet4Address && isUsable(it) }) return addresses
+        val first = addresses.indexOfFirst { it is Inet6Address && isUsable(it) }
+        if (first < 1) return addresses
+        return Collections.unmodifiableList(addresses.toMutableList().apply { add(0, removeAt(first)) })
+    }
+
     fun isUsable(address: InetAddress): Boolean = when (address) {
         is Inet4Address -> isUsableIpv4(address.address)
         is Inet6Address -> isUsableIpv6(address)

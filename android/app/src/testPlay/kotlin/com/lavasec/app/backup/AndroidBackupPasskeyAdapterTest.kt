@@ -114,7 +114,7 @@ class AndroidBackupPasskeyAdapterTest {
 
     @Test
     fun `registration request and returned native PRF seal a real passkey slot`() = runTest {
-        val provider = Provider().apply { registration = { credential().toString() } }
+        val provider = Provider().apply { registration = { credential(result = ByteArray(32)).toString() }; assertion = { credential().toString() } }
         val material = (adapter(provider).create(salt) as BackupPasskeyCeremonyResult.Obtained).material
         try {
             val request = provider.creates.single()
@@ -129,7 +129,8 @@ class AndroidBackupPasskeyAdapterTest {
                 passkey = material)
             assertArrayEquals(plaintext, BackupEnvelopeCrypto.unlockWithPasskeyPrf(envelope, output))
             assertEquals(id, envelope.keySlots.single { it.kind == BackupEnvelopeCrypto.SLOT_PASSKEY }.credentialID)
-            assertTrue(provider.assertions.isEmpty())
+            assertEquals(1, provider.assertions.size)
+            material.usePrf { actual, _ -> assertArrayEquals(output, actual) }
         } finally { material.close() }
     }
 
@@ -192,15 +193,30 @@ class AndroidBackupPasskeyAdapterTest {
     }
 
     @Test
-    fun `absent or malformed PRF never produces material or retries a malformed output`() = runTest {
+    fun `absent or malformed assertion PRF never produces material or retries a malformed output`() = runTest {
         for (response in listOf(credential(result = null), credential(result = ByteArray(31)),
             credential().apply { getJSONObject("clientExtensionResults").getJSONObject("prf")
                 .getJSONObject("results").put("first", "not base64") })) {
-            val provider = Provider().apply { registration = { response.toString() } }
+            val provider = Provider().apply { registration = { credential().toString() }; assertion = { response.toString() } }
             assertEquals(BackupPasskeyCeremonyResult.Failed(BackupPasskeyCeremonyResult.REASON_PRF_MISSING),
                 adapter(provider).create(salt))
-            assertTrue(provider.assertions.isEmpty())
+            assertEquals(1, provider.assertions.size)
         }
+    }
+
+    @Test
+    fun `creation false negative still requires a matching assertion and fresh user handle`() = runTest {
+        val provider = Provider().apply {
+            registration = { credential(result = null).apply {
+                getJSONObject("clientExtensionResults").getJSONObject("prf").put("enabled", false)
+            }.toString() }
+            assertion = { credential().toString() }
+        }
+        repeat(2) { (adapter(provider).create(salt) as BackupPasskeyCeremonyResult.Obtained).material.close() }
+        assertEquals(2, provider.creates.map { it.getJSONObject("user").getString("id") }.distinct().size)
+        assertEquals(2, provider.assertions.size)
+        provider.assertion = { credential("YQ").toString() }
+        assertTrue(adapter(provider).create(salt) is BackupPasskeyCeremonyResult.Failed)
     }
 
     @Test

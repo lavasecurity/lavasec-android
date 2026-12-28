@@ -576,7 +576,6 @@
     <string name="network_activity_stays_local">Reste sur cet appareil</string>
     <string name="network_activity_privacy_detail">Un journal local des événements de connexion et de protection sur cet appareil. Il ne nous est envoyé que si vous le joignez à un rapport de bug.</string>
     <string name="network_activity_retention">Conservé 7 jours sur cet appareil.</string>
-    <string name="network_activity_retention_count">Jusqu\'à %1$s entrées sont conservées.</string>
     <string name="network_activity_empty">Aucune activité réseau pour le moment</string>
     <string name="network_activity_disabled_detail">Les entrées d’activité réseau enregistrées seront effacées et aucune nouvelle entrée d’activité réseau ne sera enregistrée.</string>
     <string name="network_activity_clear_title">Effacer l\'activité réseau locale ?</string>

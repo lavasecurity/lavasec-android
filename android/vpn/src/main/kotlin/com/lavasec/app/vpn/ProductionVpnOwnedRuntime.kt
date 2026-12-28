@@ -1477,7 +1477,7 @@ internal class ProductionVpnOwnedRuntime(
             runCatching { next.close() }
             throw failure
         }
-        val installed = runBlocking { bounded.replaceEngine(next) }
+        val installed = runBlocking { bounded.replaceEngine(next, networkHandoff = network != priorNetwork) }
         if (!installed) throw VpnRuntimeStartException(ProtectionFailure.EngineUnavailable)
         lock.withLock {
             selected = network

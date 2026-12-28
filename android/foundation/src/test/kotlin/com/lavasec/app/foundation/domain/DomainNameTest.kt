@@ -1,6 +1,7 @@
 package com.lavasec.app.foundation.domain
 
 import com.lavasec.app.foundation.parity.ParityFixtures
+import com.lavasec.app.foundation.parity.SharedContracts
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -9,6 +10,29 @@ import org.junit.Test
 import kotlin.system.measureTimeMillis
 
 class DomainNameTest {
+    @Test
+    fun `the cases shared with iOS are accepted and rejected as the contract says`() {
+        val contract = SharedContracts.read("parity/domain-name.json")
+        val accepted = contract.list("accepted")
+        val rejected = contract.list("rejected")
+        assertTrue(accepted.isNotEmpty() && rejected.isNotEmpty())
+        for (case in accepted) {
+            val input = case.string("input")!!
+            assertEquals(case.string("note") ?: input, case.string("normalized"), DomainName.parse(input).value)
+        }
+        val reasons = mapOf(
+            "empty" to DomainValidationError.EMPTY,
+            "tooLong" to DomainValidationError.TOO_LONG,
+            "needsAtLeastTwoLabels" to DomainValidationError.NEEDS_AT_LEAST_TWO_LABELS,
+            "invalidLabel" to DomainValidationError.INVALID_LABEL,
+            "ipAddressNotAllowed" to DomainValidationError.IP_ADDRESS_NOT_ALLOWED,
+        )
+        for (case in rejected) {
+            val input = case.string("input")!!
+            assertEquals(case.string("note") ?: input, reasons.getValue(case.string("reason")!!), rejectedReason(input))
+        }
+    }
+
     @Test
     fun `shared normalization fixtures match pinned iOS DomainName behavior`() {
         for (fixture in ParityFixtures.objects("domain-name-cases.json")) {

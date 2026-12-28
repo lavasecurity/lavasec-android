@@ -40,7 +40,6 @@ import com.lavasec.app.designsystem.LavaPanel
 import com.lavasec.app.designsystem.LavaSpacing
 import com.lavasec.app.designsystem.LocalLavaContentInsets
 import com.lavasec.app.foundation.activity.NetworkActivityConnectivityState
-import com.lavasec.app.foundation.activity.NetworkActivityContract
 import com.lavasec.app.foundation.activity.NetworkActivityEvent
 import com.lavasec.app.foundation.activity.NetworkActivityFallbackActivationCause
 import com.lavasec.app.foundation.activity.NetworkActivityNetworkKind
@@ -294,15 +293,6 @@ private fun NetworkActivityPrivacyPanel() {
                 text = stringResource(R.string.network_activity_retention),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = stringResource(
-                    R.string.network_activity_retention_count,
-                    NetworkActivityContract.MAX_ROWS.toString(),
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testTag("network_activity_retention_count"),
             )
         }
     }

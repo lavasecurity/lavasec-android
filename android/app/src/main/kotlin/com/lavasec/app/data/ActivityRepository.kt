@@ -1,5 +1,6 @@
 package com.lavasec.app.data
 
+import com.lavasec.app.foundation.activity.ActivityCountBucket
 import android.content.ContentValues
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
@@ -28,6 +29,7 @@ data class ActivitySummary(
     val blockedCount: Long,
     val localProtectionUptimeMillis: Long = 0L,
     val liveUptimeEvidenceThroughMillis: Long? = null,
+    val buckets: List<ActivityCountBucket> = emptyList(),
 ) {
     init {
         require(liveUptimeEvidenceThroughMillis == null || liveUptimeEvidenceThroughMillis >= 0L)
@@ -592,7 +594,7 @@ class ActivityRepository(
         val retained = policy.settings.keepHistory && hasDetailedActivity(this, nowMillis)
         ActivityProductSummarySnapshot(
             summary = if (policy.settings.keepCounts) {
-                summary(this, range, nowMillis)
+                summary(this, range, nowMillis, includeBuckets = true)
             } else {
                 ActivitySummary.EMPTY
             },
@@ -619,16 +621,18 @@ class ActivityRepository(
         range: ActivityDateRange,
         nowMillis: Long,
         tablePrefix: String = "",
+        includeBuckets: Boolean = false,
     ): ActivitySummary {
         val dailyCountTable = "$tablePrefix${ActivityDatabase.DAILY_COUNT_TABLE}"
         val countEventTable = "$tablePrefix${ActivityDatabase.COUNT_EVENT_TABLE}"
+        val days = mutableMapOf<String, Pair<Long, Long>>()
         var allowed = 0L
         var blocked = 0L
         readable.rawQuery(
             """
-            SELECT action, SUM(count)
+            SELECT action, SUM(count), day_key
             FROM (
-                SELECT action, count
+                SELECT action, count, day_key
                 FROM $dailyCountTable AS daily
                 WHERE day_key >= ? AND day_key <= ?
                     AND (
@@ -640,14 +644,14 @@ class ActivityRepository(
                         )
                     )
                 UNION ALL
-                SELECT action, COUNT(*) AS count
+                SELECT action, COUNT(*) AS count, day_key
                 FROM $countEventTable
                 WHERE day_key >= ? AND day_key <= ?
                     AND retention_epoch_millis > CAST(? AS INTEGER)
                     AND timestamp_millis <= CAST(? AS INTEGER)
                 GROUP BY day_key, action
             )
-            GROUP BY action
+            GROUP BY day_key, action
             """.trimIndent(),
             arrayOf(
                 range.start.toString(),
@@ -660,21 +664,23 @@ class ActivityRepository(
             ),
         ).use { cursor ->
             while (cursor.moveToNext()) {
-                when (cursor.getString(0)) {
-                    FilterAction.ALLOW.name -> allowed = cursor.getLong(1)
-                    FilterAction.BLOCK.name -> blocked = cursor.getLong(1)
+                val count = cursor.getLong(1)
+                val allow = cursor.getString(0) == FilterAction.ALLOW.name
+                if (allow) allowed += count else blocked += count
+                if (includeBuckets) {
+                    val day = cursor.getString(2)
+                    val prior = days[day] ?: (0L to 0L)
+                    days[day] = if (allow) count to prior.second else prior.first to count
                 }
             }
         }
+        val dailyUptime = if (includeBuckets) mutableMapOf<String, Long>() else null
+        val uptime = localProtectionUptime(readable, range, nowMillis, tablePrefix, dailyUptime)
         return ActivitySummary(
+            buckets = dailyUptime?.let { countBuckets(readable, range, nowMillis, days, it) }.orEmpty(),
             allowedCount = allowed,
             blockedCount = blocked,
-            localProtectionUptimeMillis = localProtectionUptime(
-                readable,
-                range,
-                nowMillis,
-                tablePrefix,
-            ),
+            localProtectionUptimeMillis = uptime,
             liveUptimeEvidenceThroughMillis = liveUptimeEvidenceThroughMillis(
                 readable = readable,
                 range = range,
@@ -682,6 +688,80 @@ class ActivityRepository(
                 tablePrefix = tablePrefix,
             ),
         )
+    }
+
+    private fun countBuckets(
+        db: SQLiteDatabase,
+        range: ActivityDateRange,
+        nowMillis: Long,
+        days: Map<String, Pair<Long, Long>>,
+        dailyUptime: Map<String, Long>,
+    ): List<ActivityCountBucket> = buildList {
+        var day = range.start
+        while (day <= range.endInclusive) {
+            val start = day.atStartOfDay(zoneId).toInstant().toEpochMilli()
+            val next = day.plusDays(1)
+            val end = next.atStartOfDay(zoneId).toInstant().toEpochMilli()
+            val counts = days[day.toString()]
+            val uptime = dailyUptime[day.toString()] ?: 0L
+            val available = start <= nowMillis && (counts != null || uptime > 0)
+            add(ActivityCountBucket(start, counts?.first ?: 0L, counts?.second ?: 0L,
+                available, available && uptime < end - start, hourly = false))
+            day = next
+        }
+        if (range.start != range.endInclusive) return@buildList
+        val (start, end) = range.toEpochMillis(zoneId)
+        val hour = 3_600_000L
+        val slots = List(((end - start + hour - 1) / hour).toInt()) { LongArray(2) }
+        db.rawQuery(
+            """SELECT (timestamp_millis - CAST(? AS INTEGER)) / 3600000 AS slot, action, COUNT(*)
+                FROM ${ActivityDatabase.COUNT_EVENT_TABLE}
+                WHERE day_key = ? AND timestamp_millis >= CAST(? AS INTEGER)
+                    AND timestamp_millis < CAST(? AS INTEGER) AND timestamp_millis <= CAST(? AS INTEGER)
+                GROUP BY slot, action""",
+            arrayOf(start.toString(), range.start.toString(), start.toString(), end.toString(), nowMillis.toString()),
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                val action = if (cursor.getString(1) == FilterAction.ALLOW.name) 0 else 1
+                slots[cursor.getInt(0)][action] = cursor.getLong(2)
+            }
+        }
+        // Compacted and legacy days can retain totals without complete hourly evidence.
+        val daily = first()
+        val complete = slots.sumOf { it[0] } == daily.allowed && slots.sumOf { it[1] } == daily.blocked
+        val retained = range.start >= Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate().minusDays(1)
+        val coverage = LongArray(slots.size)
+        if (retained) {
+            // A running session is bounded by its last observed heartbeat, including after a crash.
+            val upper = minOf(nowMillis, end)
+            db.rawQuery(
+                """SELECT start_millis, end_millis FROM ${ActivityDatabase.PROTECTION_INTERVAL_TABLE}
+                    WHERE day_key = ? AND start_millis < CAST(? AS INTEGER) AND end_millis > CAST(? AS INTEGER)
+                    UNION ALL
+                    SELECT start_millis, COALESCE(end_millis, last_evidence_millis)
+                    FROM ${ActivityDatabase.PROTECTION_SESSION_TABLE}
+                    WHERE start_millis < CAST(? AS INTEGER)
+                        AND COALESCE(end_millis, last_evidence_millis) > CAST(? AS INTEGER)""",
+                arrayOf(range.start.toString(), upper.toString(), start.toString(), upper.toString(), start.toString()),
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    var at = maxOf(start, cursor.getLong(0))
+                    val until = minOf(upper, cursor.getLong(1))
+                    while (at < until) {
+                        val slot = ((at - start) / hour).toInt()
+                        val next = minOf(until, start + (slot + 1) * hour)
+                        coverage[slot] += next - at
+                        at = next
+                    }
+                }
+            }
+        }
+        for ((index, counts) in slots.withIndex()) {
+            val from = start + index * hour
+            val observed = retained && complete && (counts[0] > 0L || counts[1] > 0L || coverage[index] > 0L)
+            add(ActivityCountBucket(from, if (observed) counts[0] else 0L, if (observed) counts[1] else 0L,
+                observed, observed && coverage[index] < minOf(end - from, hour), hourly = true))
+        }
     }
 
     /** Records only transition boundaries; duplicate active/inactive observations are idempotent. */
@@ -1834,6 +1914,7 @@ class ActivityRepository(
         range: ActivityDateRange,
         nowMillis: Long,
         tablePrefix: String = "",
+        dailyUptime: MutableMap<String, Long>? = null,
     ): Long {
         val protectionDailyTable = "$tablePrefix${ActivityDatabase.PROTECTION_DAILY_TABLE}"
         val protectionIntervalTable = "$tablePrefix${ActivityDatabase.PROTECTION_INTERVAL_TABLE}"
@@ -1843,14 +1924,26 @@ class ActivityRepository(
         if (effectiveNow <= epochRange.startInclusiveMillis) return 0L
         val protectionRetentionCutoff = protectionDailyRetentionCutoffMillis(nowMillis)
         val maximumProtectionDayEnd = maximumCapturedDayEndMillis(nowMillis)
+        fun sumDaily(cursor: Cursor): Long {
+            var total = 0L
+            while (cursor.moveToNext()) {
+                val duration = cursor.getLong(0)
+                total += duration
+                if (dailyUptime != null) {
+                    val key = cursor.getString(1)
+                    dailyUptime[key] = (dailyUptime[key] ?: 0L) + duration
+                }
+            }
+            return total
+        }
         val compacted = readable.rawQuery(
-            "SELECT COALESCE(SUM(uptime_millis), 0) FROM $protectionDailyTable " +
+            "SELECT COALESCE(SUM(uptime_millis), 0), day_key FROM $protectionDailyTable " +
                 "AS daily WHERE day_key >= ? AND day_key <= ? " +
                 "AND retention_epoch_millis > CAST(? AS INTEGER) " +
                 "AND retention_epoch_millis <= CAST(? AS INTEGER) AND (" +
                 "retention_epoch_millis <= CAST(? AS INTEGER) OR NOT EXISTS(" +
                 "SELECT 1 FROM $protectionIntervalTable AS evidence " +
-                "WHERE evidence.day_key = daily.day_key))",
+                "WHERE evidence.day_key = daily.day_key)) GROUP BY day_key",
             arrayOf(
                 range.start.toString(),
                 range.endInclusive.toString(),
@@ -1858,10 +1951,7 @@ class ActivityRepository(
                 maximumProtectionDayEnd.toString(),
                 effectiveNow.toString(),
             ),
-        ).use { cursor ->
-            check(cursor.moveToFirst())
-            cursor.getLong(0)
-        }
+        ).use(::sumDaily)
         val exactClosed = readable.rawQuery(
             """
             SELECT COALESCE(SUM(
@@ -1869,12 +1959,13 @@ class ActivityRepository(
                     MIN(end_millis, CAST(? AS INTEGER), CAST(? AS INTEGER)) -
                     MAX(start_millis, CAST(? AS INTEGER))
                 )
-            ), 0)
+            ), 0), day_key
             FROM $protectionIntervalTable
             WHERE day_key >= ? AND day_key <= ?
                 AND retention_epoch_millis > CAST(? AS INTEGER)
                 AND start_millis < CAST(? AS INTEGER)
                 AND end_millis > CAST(? AS INTEGER)
+            GROUP BY day_key
             """.trimIndent(),
             arrayOf(
                 effectiveNow.toString(),
@@ -1886,32 +1977,36 @@ class ActivityRepository(
                 epochRange.endExclusiveMillis.toString(),
                 epochRange.startInclusiveMillis.toString(),
             ),
-        ).use { cursor ->
-            check(cursor.moveToFirst())
-            cursor.getLong(0)
-        }
+        ).use(::sumDaily)
         val open = readable.rawQuery(
             """
-            SELECT COALESCE(SUM(
-                MAX(0,
-                    MIN(COALESCE(end_millis, last_evidence_millis), CAST(? AS INTEGER), CAST(? AS INTEGER)) -
-                    MAX(start_millis, CAST(? AS INTEGER))
-                )
-            ), 0)
+            SELECT MAX(start_millis, CAST(? AS INTEGER)),
+                MIN(COALESCE(end_millis, last_evidence_millis), CAST(? AS INTEGER))
             FROM $protectionSessionTable
             WHERE start_millis < CAST(? AS INTEGER)
                 AND COALESCE(end_millis, last_evidence_millis) > CAST(? AS INTEGER)
             """.trimIndent(),
             arrayOf(
-                effectiveNow.toString(),
-                epochRange.endExclusiveMillis.toString(),
                 epochRange.startInclusiveMillis.toString(),
+                effectiveNow.toString(),
                 epochRange.endExclusiveMillis.toString(),
                 epochRange.startInclusiveMillis.toString(),
             ),
         ).use { cursor ->
-            check(cursor.moveToFirst())
-            cursor.getLong(0)
+            var total = 0L
+            while (cursor.moveToNext()) {
+                var from = cursor.getLong(0)
+                val until = cursor.getLong(1)
+                total += (until - from).coerceAtLeast(0)
+                while (dailyUptime != null && from < until) {
+                    val day = Instant.ofEpochMilli(from).atZone(zoneId).toLocalDate()
+                    val next = minOf(until, day.plusDays(1).atStartOfDay(zoneId).toInstant().toEpochMilli())
+                    val key = day.toString()
+                    dailyUptime[key] = (dailyUptime[key] ?: 0L) + next - from
+                    from = next
+                }
+            }
+            total
         }
         return compacted + exactClosed + open
     }

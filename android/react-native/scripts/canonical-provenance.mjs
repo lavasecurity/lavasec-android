@@ -71,6 +71,16 @@ function platformBase(rel) {
   return null;
 }
 
+// iOS #982 removed accounts and cloud backup, and Android no longer offers them. These shared files
+// still carry the old shapes; the native bridge refuses the commands behind them.
+const LEGACY_ACCOUNT_SHAPES = new Set([
+  'app/read-cache.ts',
+  'app/store.ts',
+  'review/LavaUIReview.tsx',
+  'src/flows/account-backup/AccountBackupFlow.tsx',
+  'src/flows/account-backup/types.ts',
+]);
+
 function rationaleFor(kind, rel, base) {
   if (kind === 'overlay') {
     return base
@@ -84,7 +94,8 @@ function rationaleFor(kind, rel, base) {
     return `Canonical iOS platform file retained under a .ios name so Android extensionless imports resolve to the .android implementation (base ${base}).`;
   }
   if (kind === 'divergence') {
-    if (rel.startsWith('review/')) return 'Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md.';
+    if (LEGACY_ACCOUNT_SHAPES.has(rel)) return 'Still carries account and cloud-backup shapes that iOS #982 removed, besides its Android adaptation. Neither edition offers them and the native bridge refuses their commands. See docs/android-ios-latest-sync-2026-12-27.md.';
+    if (rel.startsWith('review/')) return 'Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md.';
     if (rel.startsWith('app/')) return 'Canonical app module adapted for Android (locale/action/contract projection).';
     if (rel.startsWith('src/')) return 'Shared foundation file with Android platform adaptation.';
     if (rel.startsWith('gallery/')) return 'Debug-only component-gallery fixture adapted for Android.';

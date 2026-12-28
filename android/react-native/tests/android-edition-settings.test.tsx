@@ -12,7 +12,7 @@ jest.mock('../canonical/review/ReviewContext',()=>({...jest.requireActual('../ca
 jest.mock('../canonical/app/actions',()=>({...jest.requireActual('../canonical/app/actions'),useExclusiveAppAction:()=>({busy:false,isBusy:()=>false,run:mockRun})}));
 import {EditionAccountScreen,EditionSettingsScreen} from '../canonical/android/EditionSettingsScreen';
 const foss:AndroidEdition={id:'foss',accounts:false,cloudBackup:false,purchases:false,localFeaturesUnlocked:true,portableBackup:true,nativeSupport:false};
-const play:AndroidEdition={id:'play',accounts:true,cloudBackup:true,purchases:true,localFeaturesUnlocked:false,portableBackup:true,nativeSupport:true};
+const play:AndroidEdition={id:'play',accounts:false,cloudBackup:false,purchases:true,localFeaturesUnlocked:false,portableBackup:true,nativeSupport:true};
 function review(edition?:AndroidEdition){return {live:{edition,version:'2.2.3',build:'202039999',filters:[],session:{},plus:{enabled:false},
   account:{signedIn:false,busy:false},backup:{busy:false}},session:initialSession(),look:'original'};}
 beforeEach(()=>{jest.clearAllMocks();mockRun.mockResolvedValue(undefined);mockReview=review(foss);});
@@ -41,22 +41,24 @@ test('FOSS Account destination is local encrypted file actions with no login clo
   expect(mockRun).toHaveBeenLastCalledWith({type:'backup.import'});
 });
 
-test('Play Settings retains account and paid Plus and also exposes portable files',()=>{
+test('Play keeps Plus and feedback independent of local backup',()=>{
   mockReview=review(play);
   render(<EditionSettingsScreen/>);
-  fireEvent.press(screen.getByRole('button',{name:/Account & Backup/i}));expect(mockNavigate).toHaveBeenLastCalledWith('Account');
+  expect(screen.queryByText('Account & Backup')).toBeNull();
+  fireEvent.press(screen.getByText('Local Backup'));expect(mockNavigate).toHaveBeenLastCalledWith('Account');
   fireEvent.press(screen.getByText('Get Lava Plus today'));expect(mockNavigate).toHaveBeenLastCalledWith('Upgrade');
-  fireEvent.press(screen.getByText('Export encrypted backup'));expect(mockRun).toHaveBeenLastCalledWith({type:'backup.export'});
   expect(screen.getByText('Feedback')).toBeTruthy();
   expect(screen.queryByText('Contact support in browser')).toBeNull();
   expect(androidEditionRouteAllowed('Upgrade',play)).toBe(true);
 });
 
-test('Play and legacy Account destination keep the existing sign-in controls',()=>{
+test('Play and missing edition evidence never offer login or cloud actions',()=>{
   for(const edition of [play,undefined]){
     mockReview=review(edition);const view=render(<EditionAccountScreen/>);
-    expect(screen.getByText('Sign in with Google')).toBeTruthy();expect(screen.getByText('Sign in with Apple')).toBeTruthy();
-    expect(screen.queryByText('Export encrypted backup')).toBeNull();view.unmount();
+    for(const label of ['Sign in with Google','Sign in with Apple','Automatic Backup','Back Up Now'])expect(screen.queryByText(label)).toBeNull();
+    fireEvent.press(screen.getByText('Export encrypted backup'));expect(mockRun).toHaveBeenLastCalledWith({type:'backup.export'});
+    fireEvent.press(screen.getByText('Import encrypted backup'));expect(mockRun).toHaveBeenLastCalledWith({type:'backup.import'});
+    view.unmount();
   }
 });
 

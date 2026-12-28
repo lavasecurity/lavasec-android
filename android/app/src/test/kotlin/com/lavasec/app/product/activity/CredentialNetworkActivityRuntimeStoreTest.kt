@@ -84,7 +84,7 @@ class CredentialNetworkActivityRuntimeStoreTest {
     }
 
     @Test
-    fun `matching occurrences roll up and store remains bounded to three hundred rows`() {
+    fun `matching occurrences roll up and every distinct row stays for its week`() {
         var now = 100_000_000L
         val store = CredentialNetworkActivityRuntimeStore(nowMillis = { now })
         store.record(NetworkActivityEvent.ProtectionConnected, state(), now)
@@ -104,7 +104,7 @@ class CredentialNetworkActivityRuntimeStoreTest {
                 now,
             )
         }
-        assertEquals(300, store.sizeForTest())
+        assertEquals(351, store.sizeForTest())
     }
 
     private fun state() = NetworkActivityCapturedState(

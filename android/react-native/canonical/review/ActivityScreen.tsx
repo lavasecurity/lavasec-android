@@ -132,7 +132,7 @@ export function ActivityScreen() {
   exportAction.current=()=>{
     if(choosingExport.current||logs.exportBusy||share.busy||!focused||!foreground||!mayInteractWithPresentation(app))return;
     const readEpoch=app?.getReadEpoch?.();choosingExport.current=true;
-    void NativeReview.chooseActivityExport(!!app&&loaded&&!!dates&&chart==='total').then(choice=>{
+    void NativeReview.chooseActivityExport(!!app&&loaded&&!!dates).then(choice=>{
       if(!mounted.current||!canPresentCustom.current||!mayInteractWithPresentation(app)||app?.getReadEpoch?.()!==readEpoch)return;
       if(choice==='chart')shareAction.current.exportChart();
       else if(choice==='diagnostics')logActions.current.exportLogs();

@@ -2345,6 +2345,28 @@ class MainProductViewModelTest {
         } finally { vm.close(); security.close() }
     }
 
+    @Test fun `a failed connection can be turned off instead of reconnected with the same authorization`() = runTest {
+        val security = testSecurity(setOf(ProtectedSurface.PROTECTION_CONTROL))
+        val controller = ControlRecorder()
+        val commits = mutableListOf<Boolean>()
+        val factories = MutableStateFlow<CredentialProductOwnerFactory?>(FakeOwnerFactory(7L,
+            security = security, protectionController = controller, protectionCommits = commits))
+        val vm = MainProductViewModel(factories, {}, StandardTestDispatcher(testScheduler))
+        try {
+            controller.mutable.value = ProtectionState.Failed(com.lavasec.app.platform.ProtectionFailure.EngineUnavailable)
+            advanceUntilIdle()
+            assertEquals(ProtectionCommandResult.Cancelled,
+                vm.performGuardActionForGeneration(7L, GuardPrimaryAction.TurnOff))
+            assertTrue(controller.events.isEmpty())
+            assertTrue(vm.performGuardActionForGeneration(7L, GuardPrimaryAction.TurnOff) { _, verify, _ ->
+                verify("1234")
+                awaitCancellation()
+            } is ProtectionCommandResult.Completed)
+            assertEquals(listOf("stop"), controller.events)
+            assertEquals(listOf(false), commits)
+        } finally { vm.close(); security.close() }
+    }
+
     @Test fun `pause gate is independent and resume keeps canonical exemption`() = runTest {
         val security = testSecurity(setOf(ProtectedSurface.PROTECTION_PAUSE, ProtectedSurface.PROTECTION_CONTROL))
         val controller = ControlRecorder().apply { mutable.value = protectedState }

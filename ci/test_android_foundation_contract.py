@@ -2659,6 +2659,29 @@ internal object com {
         self.assertNotIn("storeFile", without_public_debug)
         self.assertIn("platform(libs.androidx.compose.bom)", app)
 
+    def test_foss_is_the_default_edition_and_play_opts_in_to_services(self):
+        extract = runpy.run_path(str(ROOT / "scripts/verify-android-foundation"))["extract_block"]
+        app = self.read("android/app/build.gradle.kts")
+        base = extract(app, "defaultConfig")
+        foss, play = (extract(app, f'create("{edition}")') for edition in ("foss", "play"))
+        self.assertIn('buildConfigField("boolean", "IS_FOSS", "true")', base)
+        self.assertNotIn("publicServiceValue", base + foss)
+        self.assertIn("isDefault = true", foss)
+        self.assertNotIn("isDefault", play)
+        self.assertNotIn("IS_FOSS", foss)
+        self.assertIn('buildConfigField("boolean", "IS_FOSS", "false")', play)
+
+    def test_foss_suffix_cannot_be_extended_or_commented_out(self):
+        verifier = runpy.run_path(str(ROOT / "scripts/verify-android-foundation"))
+        check = verifier["canonical_foss_identity"]
+        app = self.read("android/app/build.gradle.kts")
+        block = verifier["extract_block"](app, 'create("foss")')
+        self.assertTrue(check(block))
+        for line in block.splitlines():
+            if line.strip().startswith(("val qa =", "applicationIdSuffix =")):
+                for altered in ("//" + line, line + ' + ".extra"', line + " || true"):
+                    self.assertFalse(check(block.replace(line, altered)))
+
     def test_wrapper_is_gradle_9_5_all_with_verified_artifacts(self) -> None:
         properties = self.read("android/gradle/wrapper/gradle-wrapper.properties")
         self.assertIn("distributionUrl=https\\://github.com/gradle/gradle-distributions/releases/download/v9.5.0/gradle-9.5.0-all.zip?download=1", properties)

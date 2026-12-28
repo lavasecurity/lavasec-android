@@ -1,8 +1,21 @@
 package com.lavasec.app.reactnative
 
+import com.lavasec.app.foundation.activity.NetworkActivityCapturedState
+import com.lavasec.app.foundation.activity.NetworkActivityConnectivityState
+import com.lavasec.app.foundation.activity.NetworkActivityEvent
+import com.lavasec.app.foundation.activity.NetworkActivityNetworkKind
+import com.lavasec.app.foundation.activity.NetworkActivityProtectionState
+import com.lavasec.app.foundation.activity.NetworkActivityResolverIdentity
+import com.lavasec.app.foundation.health.ProtectionFallback
+import com.lavasec.app.foundation.health.ResolverFallbackCoverage
+import com.lavasec.app.presentation.activity.ActivityContentState
+import com.lavasec.app.presentation.activity.NetworkActivityRowUi
+import com.lavasec.app.presentation.activity.NetworkActivitySentinelKeyUi
+import com.lavasec.app.presentation.activity.NetworkActivitySnapshot
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -48,5 +61,73 @@ class ProductQueryOwnerTest {
         val ancient = today.minusMonths(25)
         assertNull(activityDateLens(zone, secondsFor(ancient), secondsFor(today)))
         assertNull(activityDateLens(zone, null, null))
+    }
+
+    @Test fun `the shared activity list reads past the owner's first page up to its limit`() = runTest {
+        val log = PagedLog(total = 100)
+        val rows = newestNetworkRows(log.page(30), limit = 75, loadMore = log::loadMore, next = log::next)
+        assertEquals((100L downTo 26L).toList(), rows.map { it.id })
+        assertEquals(2, log.loads)
+    }
+
+    @Test fun `the shared activity list ends with the log`() = runTest {
+        val log = PagedLog(total = 45)
+        val rows = newestNetworkRows(log.page(30), limit = 1_000, loadMore = log::loadMore, next = log::next)
+        assertEquals(45, rows.size)
+        assertEquals(1, log.loads)
+    }
+
+    @Test fun `a refused page leaves the rows already read`() = runTest {
+        val rows = newestNetworkRows(PagedLog(total = 100).page(30), limit = 1_000, loadMore = { false }, next = { null })
+        assertEquals(30, rows.size)
+    }
+
+    @Test fun `a log that keeps restarting cannot hold the read`() = runTest {
+        val log = PagedLog(total = 100)
+        var loads = 0
+        newestNetworkRows(log.page(30), limit = 90, loadMore = { loads++; true }, next = { log.page(30) })
+        assertEquals(6, loads)
+    }
+
+    @Test fun `a log that is turned off while its pages load ends the read without rows`() = runTest {
+        val log = PagedLog(total = 100)
+        var loads = 0
+        val rows = newestNetworkRows(log.page(30), limit = 1_000, loadMore = { loads++; true },
+            next = { shown -> ActivityContentState.Disabled.pageAfter(shown) })
+        assertEquals(0, rows.size)
+        assertEquals(1, loads)
+        assertNull(ActivityContentState.Loading(log.page(30)).pageAfter(log.page(30)))
+        assertEquals(log.page(60), ActivityContentState.Ready(log.page(60)).pageAfter(log.page(30)))
+    }
+
+    private class PagedLog(private val total: Int) {
+        private var shown = 30
+        var loads = 0
+
+        fun page(count: Int) = NetworkActivitySnapshot(
+            rows = (total downTo maxOf(1, total - count + 1)).map { id ->
+                NetworkActivityRowUi(id.toLong(), id.toLong(), NetworkActivityEvent.ProtectionConnected, STATE, 1)
+            },
+            nextPageKey = if (count >= total) null else {
+                NetworkActivitySentinelKeyUi(total.toLong(), 0L, 0L, 0L, finalRowId = (total - count + 1).toLong())
+            },
+        )
+
+        suspend fun loadMore(): Boolean { loads++; shown += 30; return true }
+
+        suspend fun next(@Suppress("UNUSED_PARAMETER") current: NetworkActivitySnapshot) = page(shown)
+    }
+
+    private companion object {
+        val STATE = NetworkActivityCapturedState(
+            protection = NetworkActivityProtectionState.PROTECTED,
+            connectivity = NetworkActivityConnectivityState.HEALTHY,
+            networkKind = NetworkActivityNetworkKind.WIFI,
+            networkPathSatisfied = true,
+            resolver = NetworkActivityResolverIdentity.NONE,
+            resolverTransport = null,
+            fallbackCoverage = ResolverFallbackCoverage.NONE,
+            activeFallback = ProtectionFallback.NONE,
+        )
     }
 }

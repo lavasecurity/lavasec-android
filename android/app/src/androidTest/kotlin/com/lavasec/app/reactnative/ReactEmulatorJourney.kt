@@ -249,6 +249,14 @@ internal class ReactEmulatorJourney(private val uiAutomationFlags: Int = 0) : Au
 
     fun snapshot(): JSONObject = call(module()::getSnapshot)
 
+    fun assertLocalBackupOnly(state: JSONObject = snapshot()) {
+        assertFalse("Retired account state must not be exposed", state.has("account"))
+        val edition = state.getJSONObject("edition")
+        assertFalse(edition.getBoolean("accounts"))
+        assertFalse(edition.getBoolean("cloudBackup"))
+        assertTrue(edition.getBoolean("portableBackup"))
+    }
+
     /** Finish the real catalog refresh before a fixture captures a reviewed filter basis.
      * The scheduled 15-minute cache pass can otherwise discover the bundled catalog and
      * replace its generation in the middle of a deliberately single-attempt QA write.
@@ -310,6 +318,26 @@ internal class ReactEmulatorJourney(private val uiAutomationFlags: Int = 0) : Au
     /** Test-only probes reuse the same current-window and refreshed-descendant rules as actions. */
     fun accessibilityNodes(): List<AccessibilityNodeInfo> = nodes()
     fun requireActivity(): LavaReactActivity = checkNotNull(activity)
+
+    /** Follow a native flow that hands back to a new React host instead of revealing [replaced]. */
+    fun adoptReplacementHost(replaced: LavaReactActivity): LavaReactActivity {
+        check(activity === replaced)
+        await("the native flow handed off to a new React host", 60_000) {
+            val child = application.reactHost.currentReactContext?.currentActivity as? LavaReactActivity
+            var adopted = false
+            instrumentation.runOnMainSync {
+                if (child != null && child !== replaced && child.foreground &&
+                    !child.isFinishing && !child.isDestroyed && replaced.isDestroyed
+                ) {
+                    activity = child
+                    adopted = true
+                }
+            }
+            adopted
+        }
+        return requireActivity()
+    }
+
     fun scrollPage(forward: Boolean = true): Boolean = scroll(forward)
 
     private data class PublicScreenshotReceipt(val serial: Long, val authenticationRevision: Long,

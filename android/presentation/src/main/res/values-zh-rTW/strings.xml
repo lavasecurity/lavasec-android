@@ -558,7 +558,6 @@
     <string name="network_activity_stays_local">僅保留在此裝置上</string>
     <string name="network_activity_privacy_detail">本裝置上連線與保護事件的本機記錄。只有在你把它附到錯誤回報時，才會傳送給我們。</string>
     <string name="network_activity_retention">在此裝置上保留 7 天。</string>
-    <string name="network_activity_retention_count">最多保留 %1$s 筆記錄。</string>
     <string name="network_activity_empty">尚無網路活動</string>
     <string name="network_activity_disabled_detail">已儲存的網路活動項目將被清除，且不會儲存新的網路活動項目。</string>
     <string name="network_activity_clear_title">要清除本機網路活動記錄嗎？</string>

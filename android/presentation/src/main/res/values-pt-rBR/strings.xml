@@ -576,7 +576,6 @@
     <string name="network_activity_stays_local">Fica neste dispositivo</string>
     <string name="network_activity_privacy_detail">Um registro local dos eventos de conexão e proteção neste aparelho. Só é enviado para nós se você anexá-lo a um relatório de problema.</string>
     <string name="network_activity_retention">Mantido neste dispositivo por 7 dias.</string>
-    <string name="network_activity_retention_count">Até %1$s entradas são mantidas.</string>
     <string name="network_activity_empty">Nenhuma atividade de rede ainda</string>
     <string name="network_activity_disabled_detail">As entradas de atividade de rede salvas serão apagadas e as novas entradas de atividade de rede não serão salvas.</string>
     <string name="network_activity_clear_title">Limpar a atividade de rede local?</string>

@@ -1,0 +1,280 @@
+{
+  "$contract": "lava-recovery-decide-scenarios",
+  "version": "1.0.0",
+  "topic": "service-and-doubt",
+  "scenarios": [
+    {
+      "id": "service-and-doubt.primary-served",
+      "why": "The selected resolver answered a client.",
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "fixed"}
+      ],
+      "expect": {"step": "none", "severity": "healthy", "service": "served-tierOne", "resolverKind": "fixed", "action": "turnOff"}
+    },
+    {
+      "id": "service-and-doubt.device-primary-served",
+      "why": "Device DNS is the selected resolver and answered.",
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "device"}
+      ],
+      "expect": {"step": "none", "severity": "healthy", "service": "served-tierOne", "resolverKind": "device", "action": "turnOff"}
+    },
+    {
+      "id": "service-and-doubt.device-fallback-served",
+      "why": "The Device DNS fallback carries service, and the status says so.",
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierTwo", "kind": "device"}
+      ],
+      "expect": {"step": "none", "severity": "device-dns-fallback", "service": "served-tierTwo", "resolverKind": "device", "action": "turnOff"}
+    },
+    {
+      "id": "service-and-doubt.encrypted-fallback-served",
+      "why": "The encrypted fallback carries service, and the status says so.",
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierTwo", "kind": "fixed"}
+      ],
+      "expect": {"step": "none", "severity": "encrypted-fallback", "service": "served-tierTwo", "resolverKind": "fixed", "action": "turnOff"}
+    },
+    {
+      "id": "service-and-doubt.primary-verified",
+      "why": "A check proved the selected resolver before any client asked.",
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "verified", "tier": "tierOne", "kind": "fixed"}
+      ],
+      "expect": {"step": "none", "severity": "healthy", "service": "verified-tierOne", "resolverKind": "fixed", "action": "turnOff"}
+    },
+    {
+      "id": "service-and-doubt.nothing-known",
+      "why": "A fresh start has no answer yet.",
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "checking", "action": "turnOff"}
+    },
+    {
+      "id": "service-and-doubt.doubt-repeated-path",
+      "why": "A repeated path callback cannot prove the network is the same one. The answer keeps its status while it is checked.",
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "fixed"},
+        {"at": -1, "change": "pathRepeated"}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "healthy", "service": "served-tierOne", "resolverKind": "fixed", "action": "turnOff"}
+    },
+    {
+      "id": "service-and-doubt.doubt-repeated-path-chained",
+      "why": "A repeated path callback cannot prove the network is the same one. The answer keeps its status while it is checked. A chained session checks the tunnel.",
+      "evidence": {"isChained": true},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierZero", "kind": "upstream", "over": {"session": 1, "transport": 1, "epoch": 1}},
+        {"at": -1, "change": "pathRepeated"}
+      ],
+      "expect": {"step": "verifyTunnelDNS", "owner": "lava", "severity": "healthy", "service": "served-tierZero", "resolverKind": "upstream", "action": "turnOff"}
+    },
+    {
+      "id": "service-and-doubt.doubt-late-reply",
+      "why": "A reply after the client's deadline raises a doubt, not an outage.",
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "fixed"},
+        {"at": -1, "change": "lookupUndelivered"}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "healthy", "service": "served-tierOne", "resolverKind": "fixed", "action": "turnOff"}
+    },
+    {
+      "id": "service-and-doubt.doubt-late-reply-chained",
+      "why": "A reply after the client's deadline raises a doubt, not an outage. A chained session checks the tunnel.",
+      "evidence": {"isChained": true},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierZero", "kind": "upstream", "over": {"session": 1, "transport": 1, "epoch": 1}},
+        {"at": -1, "change": "lookupUndelivered"}
+      ],
+      "expect": {"step": "verifyTunnelDNS", "owner": "lava", "severity": "healthy", "service": "served-tierZero", "resolverKind": "upstream", "action": "turnOff"}
+    },
+    {
+      "id": "service-and-doubt.doubt-one-unserved-lookup",
+      "why": "One unserved lookup is about one name. It starts a check and changes no status.",
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "fixed"},
+        {"at": -1, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "healthy", "service": "served-tierOne", "resolverKind": "fixed", "action": "turnOff"}
+    },
+    {
+      "id": "service-and-doubt.doubt-one-unserved-lookup-chained",
+      "why": "One unserved lookup is about one name. It starts a check and changes no status. A chained session checks the tunnel.",
+      "evidence": {"isChained": true},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierZero", "kind": "upstream", "over": {"session": 1, "transport": 1, "epoch": 1}},
+        {"at": -1, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "verifyTunnelDNS", "owner": "lava", "severity": "healthy", "service": "served-tierZero", "resolverKind": "upstream", "action": "turnOff"}
+    },
+    {
+      "id": "service-and-doubt.doubt-keeps-fallback-status",
+      "why": "A doubted fallback answer still reads as the fallback until its check fails.",
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierTwo", "kind": "fixed"},
+        {"at": -1, "change": "pathRepeated"}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "encrypted-fallback", "service": "served-tierTwo", "resolverKind": "fixed", "action": "turnOff"}
+    },
+    {
+      "id": "service-and-doubt.doubt-just-inside-bound",
+      "why": "The answer keeps its status for the whole probation.",
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "fixed"},
+        {"at": -14.999, "change": "pathRepeated"}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "healthy", "service": "served-tierOne", "resolverKind": "fixed", "action": "turnOff"}
+    },
+    {
+      "id": "service-and-doubt.doubt-at-bound",
+      "why": "At fifteen seconds an unproven answer is no longer service.",
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "fixed"},
+        {"at": -15, "change": "pathRepeated"}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "checking", "action": "turnOff"}
+    },
+    {
+      "id": "service-and-doubt.doubt-at-bound-with-loss",
+      "why": "The same bound with an unserved client is lost service.",
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "fixed"},
+        {"at": -15, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "uncovered-none", "action": "turnOff"}
+    },
+    {
+      "id": "service-and-doubt.doubt-from-future-clock",
+      "why": "A wall clock that stepped back ends the wait instead of extending it.",
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "fixed"},
+        {"at": 1, "change": "pathRepeated"}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "checking", "action": "turnOff"}
+    },
+    {
+      "id": "service-and-doubt.first-doubt-sets-the-bound",
+      "why": "Later doubts never extend the first one.",
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "fixed"},
+        {"at": -15, "change": "pathRepeated"},
+        {"at": -1, "change": "pathRepeated"}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "checking", "action": "turnOff"}
+    },
+    {
+      "id": "service-and-doubt.answer-clears-doubt",
+      "why": "A new answer ends the doubt.",
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "fixed"},
+        {"at": -10, "change": "lookupUnserved", "silent": true},
+        {"at": -5, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "fixed"}
+      ],
+      "expect": {"step": "none", "severity": "healthy", "service": "served-tierOne", "resolverKind": "fixed", "action": "turnOff"}
+    },
+    {
+      "id": "service-and-doubt.failed-check-without-client-loss",
+      "why": "A failed check that no client asked for leaves the answer missing, never an outage.",
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "fixed"},
+        {"at": -3, "change": "pathRepeated"},
+        {"at": -1, "change": "checkFailed"}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "checking", "action": "turnOff"}
+    },
+    {
+      "id": "service-and-doubt.failed-check-after-client-loss",
+      "why": "A failed check after an unserved client is lost service.",
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "fixed"},
+        {"at": -3, "change": "lookupUnserved", "silent": true},
+        {"at": -1, "change": "checkFailed"}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "uncovered-none", "action": "turnOff"}
+    },
+    {
+      "id": "service-and-doubt.failed-check-older-than-answer",
+      "why": "A failure that started before the newest answer counts for nothing.",
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "fixed"},
+        {"at": -3, "change": "lookupUnserved", "silent": true},
+        {"at": -2, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "fixed"},
+        {"at": -1, "change": "checkFailed", "checkpointsBehind": 1}
+      ],
+      "expect": {"step": "none", "severity": "healthy", "service": "served-tierOne", "resolverKind": "fixed", "action": "turnOff"}
+    },
+    {
+      "id": "service-and-doubt.failed-check-without-doubt",
+      "why": "A failed check changes nothing while the answer is proven.",
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "fixed"},
+        {"at": -1, "change": "checkFailed"}
+      ],
+      "expect": {"step": "none", "severity": "healthy", "service": "served-tierOne", "resolverKind": "fixed", "action": "turnOff"}
+    },
+    {
+      "id": "service-and-doubt.probe-failure-loses-service",
+      "why": "A probe asks about the resolver, so its failure takes the answer away.",
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "device"},
+        {"at": -1, "change": "probeFailed", "device": "tierOne"}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff"}
+    },
+    {
+      "id": "service-and-doubt.probe-failure-older-than-reset",
+      "why": "A probe that started on the previous network says nothing about this one.",
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "device"},
+        {"at": -2, "change": "reset"},
+        {"at": -1, "change": "probeFailed", "device": "tierOne", "checkpointsBehind": 1}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "checking", "action": "turnOff"}
+    },
+    {
+      "id": "service-and-doubt.probe-failure-keeps-client-device-leg",
+      "why": "A probe never replaces the silent Device leg that a client reported.",
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"},
+        {"at": -1, "change": "probeFailed"}
+      ],
+      "expect": {"step": "restart-deviceDNSRecapture", "owner": "lava", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff", "budget": {"remaining": 3}}
+    },
+    {
+      "id": "service-and-doubt.late-reply-before-any-answer",
+      "why": "A late reply before the first answer changes nothing.",
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -1, "change": "lookupUndelivered"}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "checking", "action": "turnOff"}
+    },
+    {
+      "id": "service-and-doubt.slow-dns",
+      "why": "The resolver answers, but slowly, on the current network.",
+      "evidence": {"health": {"consecutiveSlowResponseCount": 3, "lastResponseMilliseconds": 2500, "lastSlowResponseAt": -1, "lastUpstreamSuccessAt": -1}},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "fixed"}
+      ],
+      "expect": {"step": "none", "severity": "dns-slow", "service": "served-tierOne", "resolverKind": "fixed", "action": "turnOff"}
+    },
+    {
+      "id": "service-and-doubt.slow-dns-below-threshold",
+      "why": "Two slow answers are not a pattern.",
+      "evidence": {"health": {"consecutiveSlowResponseCount": 2, "lastResponseMilliseconds": 2500, "lastSlowResponseAt": -1, "lastUpstreamSuccessAt": -1}},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "fixed"}
+      ],
+      "expect": {"step": "none", "severity": "healthy", "service": "served-tierOne", "resolverKind": "fixed", "action": "turnOff"}
+    },
+    {
+      "id": "service-and-doubt.slow-dns-on-fallback",
+      "why": "The fallback is the news, not its speed.",
+      "evidence": {"health": {"consecutiveSlowResponseCount": 3, "lastResponseMilliseconds": 2500, "lastSlowResponseAt": -1, "lastUpstreamSuccessAt": -1}},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierTwo", "kind": "fixed"}
+      ],
+      "expect": {"step": "none", "severity": "encrypted-fallback", "service": "served-tierTwo", "resolverKind": "fixed", "action": "turnOff"}
+    }
+  ]
+}

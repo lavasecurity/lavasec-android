@@ -576,7 +576,6 @@
     <string name="network_activity_stays_local">Resta su questo dispositivo</string>
     <string name="network_activity_privacy_detail">Un registro locale degli eventi di connessione e protezione su questo dispositivo. Ci viene inviato solo se lo alleghi a una segnalazione.</string>
     <string name="network_activity_retention">Conservati su questo dispositivo per 7 giorni.</string>
-    <string name="network_activity_retention_count">Vengono conservati fino a %1$s elementi.</string>
     <string name="network_activity_empty">Ancora nessuna attività di rete</string>
     <string name="network_activity_disabled_detail">Le voci di attività di rete salvate verranno cancellate e le nuove voci di attività di rete non verranno salvate.</string>
     <string name="network_activity_clear_title">Cancellare l\'attività di rete locale?</string>

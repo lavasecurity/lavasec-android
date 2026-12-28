@@ -179,10 +179,10 @@ class DnsDecisionTest {
         val corpus = mutationCorpus(count = 10_000, seed = 0x5EED_C0DEL)
         val expected = CorpusResult(
             total = 10_000,
-            forward = 195,
+            forward = 196,
             respond = 428,
-            failure = 9_377,
-            digest = -805_418_180,
+            failure = 9_376,
+            digest = 254_188_552,
         )
 
         assertEquals(expected, classify(corpus))

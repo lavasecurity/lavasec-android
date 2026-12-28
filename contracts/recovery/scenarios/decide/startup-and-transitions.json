@@ -1,0 +1,176 @@
+{
+  "$contract": "lava-recovery-decide-scenarios",
+  "version": "1.0.0",
+  "topic": "startup-and-transitions",
+  "scenarios": [
+    {
+      "id": "startup-and-transitions.startup-starting",
+      "why": "Setup is still running. It is checked, not repaired.",
+      "evidence": {"startupPhase": "starting"},
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff"}
+    },
+    {
+      "id": "startup-and-transitions.startup-discoveringDNSRoutes",
+      "why": "Setup is still running. It is checked, not repaired.",
+      "evidence": {"startupPhase": "discoveringDNSRoutes"},
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff"}
+    },
+    {
+      "id": "startup-and-transitions.startup-waitingForDNSRoutes",
+      "why": "Setup is still running. It is checked, not repaired.",
+      "evidence": {"startupPhase": "waitingForDNSRoutes"},
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff"}
+    },
+    {
+      "id": "startup-and-transitions.startup-installingRoutes",
+      "why": "Setup is still running. It is checked, not repaired.",
+      "evidence": {"startupPhase": "installingRoutes"},
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff"}
+    },
+    {
+      "id": "startup-and-transitions.startup-blocked-asks-user",
+      "why": "Setup could not finish on its own. Only a manual reconnect starts it again.",
+      "evidence": {"startupPhase": "blockedDNSRoutes"},
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "reconnect", "owner": "user", "severity": "needs-reconnect", "service": "uncovered-tierOne", "action": "reconnect"}
+    },
+    {
+      "id": "startup-and-transitions.startup-blocked-without-permission",
+      "why": "A blocked start asks for the user even when automatic repair is not permitted.",
+      "evidence": {"startupPhase": "blockedDNSRoutes"},
+      "expect": {"step": "reconnect", "owner": "user", "severity": "needs-reconnect", "service": "checking", "action": "reconnect"}
+    },
+    {
+      "id": "startup-and-transitions.startup-without-path-waits",
+      "why": "Setup with no network waits for the network first.",
+      "evidence": {"startupPhase": "blockedDNSRoutes", "health": {"pathSatisfied": false}},
+      "expect": {"step": "waitForPath", "owner": "network", "severity": "network-unavailable", "service": "checking", "action": "turnOff"}
+    },
+    {
+      "id": "startup-and-transitions.surrender-retires-engine",
+      "why": "The engine has stopped. Its routes are retired without any permission to restart.",
+      "evidence": {"isChained": true, "runtimeCondition": "retired"},
+      "inputs": {"transition": "surrender"},
+      "expect": {"step": "changeMode-surrender", "owner": "lava", "severity": "recovering", "service": "checking", "action": "turnOff"}
+    },
+    {
+      "id": "startup-and-transitions.surrender-during-pause",
+      "why": "A pause cannot leave routes installed for an engine that has already stopped.",
+      "evidence": {"isChained": true, "runtimeCondition": "retired", "pauseEndsAt": 30},
+      "inputs": {"transition": "surrender"},
+      "expect": {"step": "changeMode-surrender", "owner": "lava", "severity": "recovering", "service": "checking", "action": "turnOff"}
+    },
+    {
+      "id": "startup-and-transitions.surrender-needs-retired-engine",
+      "why": "A surrender admitted while the engine still runs orders nothing by itself.",
+      "evidence": {"isChained": true},
+      "inputs": {"transition": "surrender"},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierZero", "kind": "upstream", "over": {"session": 1, "transport": 1, "epoch": 1}}
+      ],
+      "expect": {"step": "none", "severity": "healthy", "service": "served-tierZero", "resolverKind": "upstream", "action": "turnOff"}
+    },
+    {
+      "id": "startup-and-transitions.surrender-needs-chain",
+      "why": "A surrender has no meaning in DNS-only mode.",
+      "evidence": {"runtimeCondition": "retired"},
+      "inputs": {"transition": "surrender"},
+      "expect": {"step": "none", "severity": "recovering", "service": "checking", "action": "turnOff"}
+    },
+    {
+      "id": "startup-and-transitions.surrender-inactive-provider",
+      "why": "A stopped provider does not surrender.",
+      "evidence": {"isChained": true, "lifecycleIsActive": false, "runtimeCondition": "retired"},
+      "inputs": {"transition": "surrender"},
+      "expect": {"step": "none", "severity": "recovering", "service": "checking", "action": "turnOff"}
+    },
+    {
+      "id": "startup-and-transitions.restoreChain-proceeds",
+      "why": "A durably admitted mode change goes ahead.",
+      "inputs": {"transition": "restoreChain", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "device"}
+      ],
+      "expect": {"step": "changeMode-restoreChain", "owner": "lava", "severity": "recovering", "service": "served-tierOne", "resolverKind": "device", "action": "turnOff"}
+    },
+    {
+      "id": "startup-and-transitions.restoreChain-needs-permission",
+      "why": "Without repair permission the mode change waits and the resolver ladder decides.",
+      "inputs": {"transition": "restoreChain", "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "device"}
+      ],
+      "expect": {"step": "none", "severity": "healthy", "service": "served-tierOne", "resolverKind": "device", "action": "turnOff"}
+    },
+    {
+      "id": "startup-and-transitions.restoreChain-needs-relaunch",
+      "why": "Without a guaranteed relaunch the mode change would strand the user.",
+      "inputs": {"transition": "restoreChain", "repairPermitted": true},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "device"}
+      ],
+      "expect": {"step": "none", "severity": "healthy", "service": "served-tierOne", "resolverKind": "device", "action": "turnOff"}
+    },
+    {
+      "id": "startup-and-transitions.boot-proceeds",
+      "why": "A durably admitted mode change goes ahead.",
+      "inputs": {"transition": "boot", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "device"}
+      ],
+      "expect": {"step": "changeMode-boot", "owner": "lava", "severity": "recovering", "service": "served-tierOne", "resolverKind": "device", "action": "turnOff"}
+    },
+    {
+      "id": "startup-and-transitions.boot-needs-permission",
+      "why": "Without repair permission the mode change waits and the resolver ladder decides.",
+      "inputs": {"transition": "boot", "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "device"}
+      ],
+      "expect": {"step": "none", "severity": "healthy", "service": "served-tierOne", "resolverKind": "device", "action": "turnOff"}
+    },
+    {
+      "id": "startup-and-transitions.boot-needs-relaunch",
+      "why": "Without a guaranteed relaunch the mode change would strand the user.",
+      "inputs": {"transition": "boot", "repairPermitted": true},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "device"}
+      ],
+      "expect": {"step": "none", "severity": "healthy", "service": "served-tierOne", "resolverKind": "device", "action": "turnOff"}
+    },
+    {
+      "id": "startup-and-transitions.surrender-is-not-an-ordinary-mode-change",
+      "why": "Permission to repair never turns a surrender into a mode change while the engine still runs.",
+      "evidence": {"isChained": true},
+      "inputs": {"transition": "surrender", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierZero", "kind": "upstream", "over": {"session": 1, "transport": 1, "epoch": 1}}
+      ],
+      "expect": {"step": "none", "severity": "healthy", "service": "served-tierZero", "resolverKind": "upstream", "action": "turnOff"}
+    }
+  ]
+}

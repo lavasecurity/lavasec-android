@@ -15,7 +15,14 @@ class DomainValidationException(
     if (invalidLabel == null) reason.name else "${reason.name}: $invalidLabel",
 )
 
-/** A validated DNS hostname stored in the canonical form used by filtering. */
+/**
+ * A validated DNS name stored in the canonical form used by filtering.
+ *
+ * Underscores are legal DNS labels: service names start with one (`_https._tcp`, RFC 8552) and some
+ * sites use them in ordinary names. This is the one rule for lookups, blocklists and the user's own
+ * rules. A name that only some of them accepted would either fail to resolve or resolve past a list
+ * that names it. The cases are shared with iOS in `contracts/parity/domain-name.json`.
+ */
 class DomainName private constructor(val value: String) {
     override fun toString(): String = value
 
@@ -47,7 +54,7 @@ class DomainName private constructor(val value: String) {
         private fun normalizedIdnaHostname(value: String): String {
             if (value.all { it.code < 0x80 }) return value
             return try {
-                IdnaHostCanonicalizer.toAscii(value)
+                IdnaHostCanonicalizer.toAsciiForDns(value)
             } catch (_: IllegalArgumentException) {
                 value
             }
@@ -81,7 +88,7 @@ class DomainName private constructor(val value: String) {
             if (bytes.isEmpty() || bytes.size > 63 || bytes.first() == HYPHEN || bytes.last() == HYPHEN) {
                 return false
             }
-            return bytes.all { byte -> byte in LOWERCASE || byte in DIGITS || byte == HYPHEN }
+            return bytes.all { byte -> byte in LOWERCASE || byte in DIGITS || byte == HYPHEN || byte == UNDERSCORE }
         }
 
         private fun reject(reason: DomainValidationError, label: String? = null): Nothing =
@@ -90,5 +97,6 @@ class DomainName private constructor(val value: String) {
         private val LOWERCASE = 'a'.code.toByte()..'z'.code.toByte()
         private val DIGITS = '0'.code.toByte()..'9'.code.toByte()
         private val HYPHEN = '-'.code.toByte()
+        private val UNDERSCORE = '_'.code.toByte()
     }
 }

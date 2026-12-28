@@ -28,7 +28,7 @@ react {
     reactNativeDir.set(root.dir("node_modules/react-native"))
     codegenDir.set(root.dir("node_modules/@react-native/codegen"))
     // The existing audited preBuild task owns offline bundles in both variants.
-    debuggableVariants.set(listOf("playDebug", "playRelease", "fossDebug", "fossRelease"))
+    debuggableVariants.set(listOf("fossDebug", "fossRelease", "playDebug", "playRelease"))
     autolinkLibrariesWithApp()
 }
 extra["REACT_NATIVE_NODE_MODULES_DIR"] = rootProject.file("react-native/node_modules/react-native").absolutePath
@@ -81,7 +81,7 @@ android {
             require(it.matches(Regex("(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)"))) { "lavasecVersionName must be a three-component marketing version" }
         }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("boolean", "IS_FOSS", "false")
+        buildConfigField("boolean", "IS_FOSS", "true")
         buildConfigField("long", "PLAY_CLOUD_PROJECT_NUMBER", "0L")
         buildConfigField("String", "GOOGLE_SERVER_CLIENT_ID", buildConfigString(""))
         buildConfigField("boolean", "APPLE_BROWSER_OAUTH_ENABLED", "false")
@@ -104,9 +104,23 @@ android {
 
     flavorDimensions += "distribution"
     productFlavors {
+        // FOSS is the default edition: it uses defaultConfig, which has no Google or Lava
+        // service coordinates. Play is the special edition that opts in to them. Both use one
+        // universal APK/AAB for every supported Android version (minSdk and later).
+        create("foss") {
+            dimension = "distribution"
+            isDefault = true
+            val qa = providers.gradleProperty("lavaFossQa").orNull == "true"
+            applicationIdSuffix = if (qa) ".foss.qa" else ".foss"
+            val scheme = if (qa) "lavasecurity-foss-qa" else "lavasecurity-foss"
+            manifestPlaceholders["lavaDeepLinkScheme"] = scheme
+            buildConfigField("String", "FOSS_SCHEME", buildConfigString(scheme))
+        }
         create("play") {
             dimension = "distribution"
+            buildConfigField("boolean", "IS_FOSS", "false")
             manifestPlaceholders["lavaDeepLinkScheme"] = "lavasecurity"
+            buildConfigField("String", "FOSS_SCHEME", buildConfigString("lavasecurity-foss"))
             buildConfigField("long", "PLAY_CLOUD_PROJECT_NUMBER", "${playCloudProjectNumber}L")
             buildConfigField("String", "GOOGLE_SERVER_CLIENT_ID", buildConfigString(publicServiceValue("LAVA_GOOGLE_SERVER_CLIENT_ID")))
             buildConfigField("boolean", "APPLE_BROWSER_OAUTH_ENABLED", appleBrowserOAuthEnabled.toString())
@@ -117,12 +131,6 @@ android {
             // (fail-closed); an operator sets LAVA_BACKUP_PASSKEY_RP_ORIGIN and serves the matching
             // /.well-known/assetlinks.json before it becomes selectable.
             buildConfigField("String", "BACKUP_PASSKEY_RP_ORIGIN", buildConfigString(publicServiceValue("LAVA_BACKUP_PASSKEY_RP_ORIGIN")))
-        }
-        create("foss") {
-            dimension = "distribution"
-            applicationIdSuffix = ".foss"
-            buildConfigField("boolean", "IS_FOSS", "true")
-            manifestPlaceholders["lavaDeepLinkScheme"] = "lavasecurity-foss"
         }
     }
 

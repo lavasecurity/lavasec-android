@@ -69,7 +69,19 @@ class AndroidProductActivityPortTest {
         assertEquals(repository.revisions().domainLogRevision, read.topDomainsDomainRevision)
         assertEquals(repository.revisions().policyRevision, read.topDomainsPolicyRevision)
         assertEquals(DomainHistoryAvailability.RETAINED, read.topDomainsAvailability)
-        assertEquals(ActivityDigest(1L, 1L, 0L), summary.digest)
+        assertEquals(1L, summary.digest.allowedCount)
+        assertEquals(1L, summary.digest.blockedCount)
+        assertEquals(0L, summary.digest.localProtectionUptimeMillis)
+        val measured = summary.digest.buckets.filter { it.available }
+        assertEquals(2, measured.size)
+        val hour = measured.single { it.hourly }
+        assertEquals(now.toEpochMilli(), hour.startMillis)
+        assertEquals(1L, hour.allowed)
+        assertEquals(1L, hour.blocked)
+        val day = measured.single { !it.hourly }
+        assertEquals(lens().startDayMillis, day.startMillis)
+        assertEquals(hour.allowed, day.allowed)
+        assertEquals(hour.blocked, day.blocked)
         assertEquals(listOf(TopDomainRow("blocked.example", 1L)), summary.topDomains)
         assertEquals(evidence.revision, summary.summaryCountRevision)
     }

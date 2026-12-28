@@ -58,6 +58,7 @@ private fun nextNetworkContentGeneration(
 class ProductActivityStateMachine(
     private val port: ProductActivityPort,
     initialDateLens: ActivityDateLens,
+    private val maximumNetworkRows: Int = NetworkActivityContract.MAX_ROWS,
 ) {
     private val mutex = Mutex()
 
@@ -1503,8 +1504,8 @@ class ProductActivityStateMachine(
     ) {
         val retainedIds = appendTo?.rows?.mapTo(mutableSetOf()) { it.id } ?: mutableSetOf()
         val nextRowCount = retainedIds.size + page.rows.count { retainedIds.add(it.id) }
-        require(nextRowCount <= NetworkActivityContract.MAX_ROWS) {
-            "network activity cannot publish more than ${NetworkActivityContract.MAX_ROWS} rows"
+        require(nextRowCount <= maximumNetworkRows) {
+            "network activity cannot publish more than $maximumNetworkRows rows"
         }
     }
 

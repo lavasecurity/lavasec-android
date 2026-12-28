@@ -58,14 +58,19 @@ test.each(['android','ios'] as const)('the %s Plus story uses the shared benefit
 // Ready and Off states must share the same intrinsic slots so localization and
 // Dynamic Type cannot shift the handoff.
 test('Ready and Off share the actual Guard material, slots and accessible status', async () => {
-  const props = {title: 'Protection Off', description: 'Tap once to add local protection', mascot: <View testID="destination.mascot" />, accessibilityActions: [], onAccessibilityAction: () => {}};
-  const tree = render(<ProtectionHero {...props} ready action={<LavaActionButton title="Open Guard" onPress={() => {}} />} />);
+  const props = {protection: undefined, look: 'original', mood: 'sleeping', onCommand: jest.fn(), accessibilityActions: [], onAccessibilityAction: () => {}};
+  const tree = render(<ProtectionHero {...props} ready />);
+  const anchor = screen.getByTestId('guard.action');
+  fireEvent.press(screen.getByRole('button', {name: 'Open Guard'}));
+  expect(props.onCommand).not.toHaveBeenCalled();
   const material = screen.getByTestId('guard.material');
   expect(screen.getByLabelText('Protection status').props.accessibilityValue.text).toBe('Ready. Your next step to a safer internet.');
-  tree.rerender(<ProtectionHero {...props} action={<LavaActionButton title="Turn on" onPress={() => {}} />} />);
+  tree.rerender(<ProtectionHero {...props} />);
+  expect(screen.getByTestId('guard.action')).toBe(anchor);
+  expect(screen.getAllByRole('button')).toEqual([screen.getByRole('button', {name: 'Turn On'})]);
   expect(screen.getByTestId('guard.material')).toBe(material);
   expect(screen.getByLabelText('Protection status').props.accessibilityValue.text).toBe('Protection off. Tap once to turn on protection');
-  expect(screen.getByTestId('destination.mascot')).toBeTruthy();
+  expect(screen.getByTestId('guard.mascot')).toBeTruthy();
   await act(async () => {});
 });
 

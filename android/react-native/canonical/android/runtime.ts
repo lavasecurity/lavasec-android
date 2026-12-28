@@ -151,6 +151,20 @@ function guardPresentation(p:Wire):Pick<AppSnapshot['protection'],'materialInten
     default:return state('unknown','recovery');
   }
 }
+/**
+ * The controls the user accepted keep their label, tone and layout while that command runs.
+ * Only Reconnect comes with a second control, which ends protection instead.
+ */
+function guardControls(p:Wire):Pick<AppSnapshot['protection'],'action'|'actionTone'|'actionLayout'> {
+  const accepted=p.protection.commandInFlight?p.protection.accepted:undefined;
+  const wire=accepted?{...p,protection:{...p.protection,...accepted,chainedEstablishing:false}}:p;
+  const ready=p.available&&p.foreground;
+  // Shared GuardStatusPresentation keeps the stop label during transitions.
+  // Native still owns whether the action exists and whether input is disabled.
+  const action=wire.protection.action??(ready&&['starting','stopping'].includes(wire.protection.lifecycle)?'turnOff':undefined);
+  return {action:actions[action??'']??'Unavailable',actionTone:guardPresentation(wire).actionTone,
+    actionLayout:ready&&action==='reconnect'?'reconnectAndTurnOff':'single'};
+}
 /** The shared detail status describes freshness for this filter, not just VPN activity. */
 function filterFreshness(p:Wire,detail:Wire['filterSession']):AppSnapshot['filterStatus'] {
   const selected=p.filters.rows.find(row=>row.id===(detail?.id??p.filters.rows.find(row=>row.active)?.id))
@@ -172,9 +186,7 @@ export function projectAndroidSnapshot(p:Wire):AppSnapshot {
   const chainedEstablishing=p.available&&p.foreground&&p.protection.chainedEstablishing===true&&
     ['starting','reconnecting','protected'].includes(p.protection.lifecycle);
   const ready=p.available&&p.foreground;
-  // Shared GuardStatusPresentation keeps the stop label during transitions.
-  // Native still owns whether the action exists and whether input is disabled.
-  const protectionAction=p.protection.action??(ready&&['starting','stopping'].includes(p.protection.lifecycle)?'turnOff':undefined);
+  const controls=guardControls(p);
   const reloadingSetup=p.onboardingReconstructionInFlight===true;
   const setupRecovery=p.onboardingRecoveryRequired===true||reloadingSetup;
   const setupRequired=p.onboardingRequired||setupRecovery;
@@ -207,9 +219,9 @@ export function projectAndroidSnapshot(p:Wire):AppSnapshot {
     navigation:p.navigation,
     filterSession:p.filterSession?{id:p.filterSession.id,lease:p.filterSession.lease}:undefined,
     security:wireSecurity?{appUnlockCoverChoice:wireSecurity.appUnlockCoverChoice,readRevision:wireSecurity.readRevision,ownerRevision:wireSecurity.ownerRevision,sourceRevision:wireSecurity.sourceRevision,displayClearRevision:wireSecurity.displayClearRevision,unavailable:wireSecurity.unavailable,recoveryRequired:wireSecurity.recoveryRequired===true,protectedSurfaces:wireSecurity.protectedSurfaces??[],authenticatedSurfaces:wireSecurity.authenticatedSurfaces??[],hasAuthenticationMethod,updatingSurface:wireSecurity.updatingSurface===true,showBiometrics:wireSecurity.showBiometrics===true,canEnableBiometrics:wireSecurity.canEnableBiometrics===true,biometricTitle:wireSecurity.biometricTitle??'Biometrics',status:wireSecurity.status??''}:{unavailable:true,showBiometrics:false,canEnableBiometrics:false,biometricTitle:'Biometrics',status:'Security settings are not connected to this interface yet.'},
-    protection:{...guardPresentation(p),today:todayCounts(p),title:setupRecovery?'Reload your setup':setupRequired?'Set up your protection':(p.protection.lifecycle==='protected'&&p.protection.connectivity==='internet_unverified'?'Internet unverified':p.protection.lifecycle==='protected'&&p.protection.connectivity==='rechecking'?'Checking protection':labels[p.protection.lifecycle]??labels.unavailable!),
+    protection:{...guardPresentation(p),actionTone:controls.actionTone,actionLayout:setupRequired?'single':controls.actionLayout,today:todayCounts(p),title:setupRecovery?'Reload your setup':setupRequired?'Set up your protection':(p.protection.lifecycle==='protected'&&p.protection.connectivity==='internet_unverified'?'Internet unverified':p.protection.lifecycle==='protected'&&p.protection.connectivity==='rechecking'?'Checking protection':labels[p.protection.lifecycle]??labels.unavailable!),
       subtitle:setupRecovery?(reloadingSetup?'Lava is reloading the saved setup on this device. Please wait.':'Lava needs to reload the saved setup on this device before you continue. Unsaved choices will not be applied.'):setupRequired?'Choose your protection and allow Lava to create a local VPN connection.':p.protection.error??(chainedEstablishing?'Setting up VPN chaining.':connectivity[p.protection.connectivity]??'Checking the connection.'),
-      action:setupRecovery?(reloadingSetup?'Reloading setup':'Reload setup'):setupRequired?'Continue setup':actions[protectionAction??'']??'Unavailable',
+      action:setupRecovery?(reloadingSetup?'Reloading setup':'Reload setup'):setupRequired?'Continue setup':controls.action,
       disabled:!p.foreground||reloadingSetup||(setupRequired?!(p.available||p.onboardingAvailable===true||p.onboardingSetup):!ready||p.protection.disabled),configuring:reloadingSetup||(ready&&!setupRequired&&p.protection.commandInFlight===true),
       status:p.protection.lifecycle==='protected'?1:0,paused,canPause:ready&&p.protection.canPause,
       rules:active?.ruleCount??0,activity:p.activity.locked?'Activity is locked':'Activity summary unavailable',
@@ -361,6 +373,8 @@ const backupReasons:Record<string,string>={
   'backup-restore-unavailable':'Lava needs a confirmed filter before it can restore a backup. Nothing on this device was changed.',
   'backup-restore-review-unavailable':'This restore needs the native unlock screen, which is not available on this device yet. Nothing on this device was changed.',
   'backup-restore-sign-in-required':'Sign in to your Lava account to restore a backup.',
+  'backup-passkey-ceremony-failed':'Passkey could not be used. Try again, or continue without Passkey.',
+  'backup-passkey-prf-unavailable':'Passkey could not be used. Try again, or continue without Passkey.',
   'backup-restore-wrong-secret':'That unlock secret did not match your backup. Nothing on this device was changed.',
   'backup-restore-corrupt-payload':'This backup is damaged or incomplete. Nothing on this device was changed.',
   'backup-restore-unsupported-schema':'This backup was made by a newer version of Lava. Update the app and try again.',
@@ -672,7 +686,7 @@ function runtimeForCache(cache:WireCache) {return {
         request.readRevision=String(command.readRevision);
       }
     }
-    if(command.type==='protection.toggle')request=source.onboardingRequired||source.onboardingRecoveryRequired===true?{...request,type:'native.flow',flow:'onboarding'}:{...request,action:source.protection.action};
+    if(command.type==='protection.toggle')request=source.onboardingRequired||source.onboardingRecoveryRequired===true?{...request,type:'native.flow',flow:'onboarding'}:{...request,action:command.blockedAction??source.protection.action};
     const reply=await send(request).catch(error=>{
       // Preserve the original rejection/cancellation; the store separately
       // revokes obsolete read authority instead of calling this a failed write.

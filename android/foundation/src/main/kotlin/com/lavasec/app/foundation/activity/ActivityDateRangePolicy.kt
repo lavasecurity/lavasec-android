@@ -19,6 +19,16 @@ data class ActivityDateRange(
     )
 }
 
+/** Count evidence for a local day or an elapsed hour within it. */
+data class ActivityCountBucket(
+    val startMillis: Long,
+    val allowed: Long,
+    val blocked: Long,
+    val available: Boolean,
+    val partial: Boolean,
+    val hourly: Boolean,
+)
+
 data class ActivityEpochRange(
     val startInclusiveMillis: Long,
     val endExclusiveMillis: Long,

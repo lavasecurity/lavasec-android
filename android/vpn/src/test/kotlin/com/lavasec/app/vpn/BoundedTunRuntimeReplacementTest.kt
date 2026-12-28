@@ -35,6 +35,32 @@ import org.robolectric.RobolectricTestRunner
 @OptIn(ExperimentalCoroutinesApi::class)
 class BoundedTunRuntimeReplacementTest {
     @Test
+    fun `physical handoff replans active query and ignores the retired worker`() = runTest {
+        var nowNanos = 0L
+        val fixture = ReplacementFixture(this, clock = MonotonicClock { nowNanos })
+        fixture.start()
+        fixture.enqueue(1)
+        runCurrent()
+        val network = testNetworkContext(networkGeneration = 18L)
+        val plan = testResolverPlan(network)
+        val successor = fixture.engine(30L, network, plan,
+            epoch = fixture.initialEngine.epoch.copy(engineGeneration = 30L, networkGeneration = 18L))
+        nowNanos = 2_000_000_000L
+        fixture.mode(1, PlanMode.Immediate)
+        fixture.scriptWritten()
+        assertTrue(fixture.runtime.replaceEngine(successor, networkHandoff = true))
+        fixture.completeResolution(1)
+        runCurrent()
+
+        assertEquals(listOf(29L, 30L), fixture.proxy.plannedEngineGenerations)
+        assertEquals(listOf(12_000_000_000L, 12_000_000_000L), fixture.proxy.planningDeadlines)
+        fixture.assertOriginalOnly(1)
+        assertEquals(1, fixture.observer.evidence.size)
+        assertEquals(0, fixture.initialEngine.fenceCalls)
+        fixture.close()
+    }
+
+    @Test
     fun `replacement during Planning followed by Drop releases silently`() = runTest {
         val fixture = ReplacementFixture(this)
         fixture.mode(1, PlanMode.Drop)
@@ -812,6 +838,7 @@ internal class ReplacementFixture(
     capacities: TunRuntimeCapacities = TunRuntimeCapacities.Production,
     private val sessionToken: Long = 23L,
     dispatcher: CoroutineDispatcher = StandardTestDispatcher(scope.testScheduler),
+    clock: MonotonicClock = MonotonicClock { 0L },
 ) {
     val tun = ScriptedTunPacketSession()
     val observer = RecordingTunRuntimeObserver()
@@ -868,6 +895,7 @@ internal class ReplacementFixture(
             observer = observer,
             dispatcher = dispatcher,
             capacities = capacities,
+            clock = clock,
         )
     }
 

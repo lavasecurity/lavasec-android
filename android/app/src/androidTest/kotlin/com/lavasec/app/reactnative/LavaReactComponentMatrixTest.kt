@@ -605,7 +605,7 @@ class LavaReactComponentMatrixTest {
             val after = journey.snapshot()
             assertEquals(before.getString("generation"), after.getString("generation"))
             assertEquals(before.getJSONObject("preferences").toString(), after.getJSONObject("preferences").toString())
-            assertFalse(after.getJSONObject("account").getBoolean("signedIn"))
+            journey.assertLocalBackupOnly(after)
             assertFalse(after.getJSONObject("plus").getBoolean("enabled"))
             journey.assertNoFallback()
             println("LAVA_UI_NATIVE_FLOW flow=licenses sharedReader=true nativeNotices=true returned=sharedLegal ownerRetained=true")

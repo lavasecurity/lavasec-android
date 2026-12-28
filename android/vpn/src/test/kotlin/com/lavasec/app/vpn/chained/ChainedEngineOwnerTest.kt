@@ -372,6 +372,49 @@ class ChainedEngineOwnerTest {
     }
 
     @Test
+    fun `a forced handshake after a stall asks the engine timers first`() {
+        val owner = owner()
+        owner.tick()
+        now = 1
+        owner.forceHandshake()
+        assertEquals("fresh timers drove a catch-up pass", listOf("tick", "handshake"), session.timerCalls)
+
+        session.timerCalls.clear()
+        now = 300
+        owner.forceHandshake()
+        assertEquals(listOf("tick", "handshake"), session.timerCalls)
+
+        // The pass itself refreshed the timers.
+        session.timerCalls.clear()
+        owner.forceHandshake()
+        assertEquals(listOf("handshake"), session.timerCalls)
+    }
+
+    @Test
+    fun `a catch-up pass that ends the session forces no handshake`() {
+        val owner = owner()
+        now = 300
+        session.tickResponse = LavaWgResponse.Failure(LavaWgError.CONNECTION_EXPIRED)
+
+        owner.forceHandshake()
+
+        assertEquals(listOf("tick"), session.timerCalls)
+        assertEquals(1, ended.size)
+    }
+
+    @Test
+    fun `a replacement session starts with fresh timers`() {
+        val owner = owner()
+        now = 300
+        val replacement = FakeWireGuardSession()
+        owner.replaceSession(replacement)
+
+        owner.forceHandshake()
+
+        assertEquals(listOf("handshake"), replacement.timerCalls)
+    }
+
+    @Test
     fun `stats are surfaced and promote the state to established`() {
         val owner = owner()
         session.statsValue = LavaWgStats(123L, 1L, 2L, 3, 0.5f)

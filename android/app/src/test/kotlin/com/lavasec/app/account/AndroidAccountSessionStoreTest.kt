@@ -34,6 +34,20 @@ class AndroidAccountSessionStoreTest {
         override fun accounts() = values.keys.toList()
     }
 
+    @Test fun `upgrade retires login generations and preserves unrelated backup files`() = runTest {
+        val context = isolatedContext()
+        val items = Items()
+        val store = AndroidAccountSessionStore(context, items)
+        store.save(AccountSession("access", "refresh", 3600,
+            "10000000-0000-0000-0000-000000000000", null, setOf("google")))
+        items.values["orphan"] = byteArrayOf(42)
+        val backup = File(context.noBackupFilesDir, "portable-import").apply { writeText("ciphertext") }
+        repeat(2) { store.retireLegacySession() }
+        assertNull(store.load())
+        assertTrue(items.accounts().isEmpty())
+        assertEquals("ciphertext", backup.readText())
+    }
+
     @Test fun `rotation commits an opaque pointer then sweeps old encrypted generations`() = runTest {
         val context = isolatedContext()
         val items = Items()

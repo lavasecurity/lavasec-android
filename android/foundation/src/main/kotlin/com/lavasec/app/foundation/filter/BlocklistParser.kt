@@ -204,7 +204,9 @@ class BlocklistParser(
 
     companion object {
         // v5 retains all service-domain source rules; old prepared artifacts omitted them.
-        const val RULES_VERSION = 5
+        // v6 accepts names with underscores. Rules parsed before this omit them, and the tunnel no
+        // longer refuses those lookups, so an older artifact must not serve.
+        const val RULES_VERSION = 6
         private val NULL_ROUTES = setOf("0.0.0.0", "127.0.0.1", "::", "::1")
         private val DNSMASQ_PREFIXES = listOf("address=/", "server=/", "local=/")
         private val HORIZONTAL_SPACE = Regex("[ \\t]+")

@@ -102,3 +102,15 @@ test('custom probes require a nonblank suffix and an interactive visit',async()=
  expect(apply).toBeEnabled();fireEvent.press(apply);
  expect(JSON.parse(port.qaPresentationCommand.mock.calls.at(-1)![1])).toEqual({id:'visit-1',action:'probes.apply'});
 });
+
+test('a switch row waits for an interactive visit',async()=>{
+ const state:QAState={...base,sections:[{title:'Network conditions',rows:[{id:'simulate',title:'Simulate loss',subtitle:'Drops lookups',switchValue:false}]}]};
+ await renderAsync(<QARoot ownerID="owner"/>);
+ await emit(envelope(2,state,false));
+ const waiting=screen.getByTestId('qa.simulate.label',{includeHiddenElements:true});
+ expect(waiting).toBeDisabled();
+ fireEvent.press(waiting);expect(port.qaPresentationCommand).not.toHaveBeenCalled();
+ await emit(envelope(3,state));
+ fireEvent.press(screen.getByTestId('qa.simulate.label',{includeHiddenElements:true}));
+ expect(JSON.parse(port.qaPresentationCommand.mock.calls.at(-1)![1])).toEqual({id:'visit-1',action:'row',row:'simulate',value:true});
+});

@@ -82,13 +82,9 @@ internal class AndroidBackupPasskeyCeremony(
             ?: return BackupPasskeyCeremonyResult.Failed(BackupPasskeyCeremonyResult.REASON_CEREMONY_FAILED)
         val credentialId = credentialIdOf(registration)
             ?: return BackupPasskeyCeremonyResult.Failed(BackupPasskeyCeremonyResult.REASON_CEREMONY_FAILED)
-        val prf = registration.optJSONObject("clientExtensionResults")?.optJSONObject("prf")
-        // WebAuthn permits support to be reported at registration without evaluating PRF then.
-        // The frozen iOS flow likewise asserts after registration to obtain its actual output.
-        if (prf?.optBoolean("enabled") == true && !prf.has("results")) {
-            return assert(credentialId, salt)
-        }
-        return readPrf(registration, salt, credentialId)
+        // Only a fresh assertion proves the exact credential can reproduce PRF output.
+        // Registration extension results can be absent or report a false negative.
+        return assert(credentialId, salt)
     }
 
     override suspend fun assert(credentialId: String, salt: ByteArray): BackupPasskeyCeremonyResult {

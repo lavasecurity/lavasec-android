@@ -1,0 +1,78 @@
+{
+  "$contract": "lava-recovery-facts",
+  "version": "1.0.0",
+  "description": "Every fact the recovery tree may read. A platform reports a fact it cannot establish as its `unknown` value and never guesses. A scenario that leaves a fact out has the `unknown` value. Times in scenarios are seconds relative to the decision, so past events are negative.",
+  "clocks": {
+    "wall": "The device clock. It can step in either direction, so a time in the future never extends a wait or erases history.",
+    "counter": "A value that only identifies a generation. Compare for equality.",
+    "none": "A state, read at the decision."
+  },
+  "bounds": {
+    "answerProbationSeconds": { "value": 15, "meaning": "The longest a doubted answer still counts as service." },
+    "chainedDeviceRecaptureGraceSeconds": { "value": 15, "meaning": "How long a chained session keeps its own check before a Device DNS restart." },
+    "restartCooldownSeconds": { "value": 90, "meaning": "The shortest gap between two restarts, counted or not." },
+    "restartWindowSeconds": { "value": 600, "meaning": "How long a restart counts against the cap." },
+    "wedgeRestartCap": { "value": 2, "meaning": "Restarts in the window for reason wedge." },
+    "deviceDNSRecaptureRestartCap": { "value": 3, "meaning": "Restarts in the window for reason deviceDNSRecapture." },
+    "failureThreshold": { "value": 3, "meaning": "Consecutive failures, rejections or slow answers that count as sustained." },
+    "slowResponseMilliseconds": { "value": 2500, "meaning": "The shortest answer time that counts as slow." }
+  },
+  "evidence": {
+    "lifecycleIsActive": { "type": "bool", "unknown": true, "clock": "none", "meaning": "The provider still owns a live tunnel.", "retiredBy": "lifecycle generation" },
+    "startupPhase": { "type": "startupPhase?", "unknown": null, "clock": "none", "meaning": "Setup that has not finished.", "retiredBy": "startup completion" },
+    "pauseEndsAt": { "type": "time?", "unknown": null, "clock": "wall", "meaning": "When the user's pause ends.", "retiredBy": "expiry or a resume command" },
+    "isChained": { "type": "bool", "unknown": false, "clock": "none", "meaning": "The live path is chained, whatever the saved setting says.", "retiredBy": "lifecycle generation" },
+    "runtimeCondition": { "type": "runtimeCondition?", "unknown": null, "clock": "none", "meaning": "The chained driver's own verdict. Not reported reads as normal. It has no meaning when not chained, except retired and offline.", "retiredBy": "sleep, wake, path loss, outage start and end, runner replacement" },
+    "tunnel": { "type": "identity", "unknown": { "provider": "provider", "session": 1, "transport": 1, "epoch": 1 }, "clock": "counter", "meaning": "The tunnel that is live now. A T0 answer counts only over this exact identity.", "retiredBy": "runner replacement, channel rebind, wake or path boundary" }
+  },
+  "health": {
+    "pathSatisfied": { "type": "bool", "unknown": true, "clock": "none", "meaning": "The health record's applied view of the network path." },
+    "startedAt": { "type": "time", "unknown": -600, "clock": "wall", "meaning": "When this session's health record began. Older probes are ignored." },
+    "lastNetworkChangeAt": { "type": "time?", "unknown": null, "clock": "wall", "meaning": "When the network last changed. Older failures describe another network." },
+    "lastResolverIdentityChangeAt": { "type": "time?", "unknown": null, "clock": "wall", "meaning": "When the selected resolver last changed." },
+    "lastFailureReason": { "type": "string?", "unknown": null, "clock": "none", "meaning": "The newest failure's reason, overwritten by every failure." },
+    "upstreamSuccessCount": { "type": "int", "unknown": 0, "clock": "none", "meaning": "Answers since the session began." },
+    "upstreamFailureCount": { "type": "int", "unknown": 0, "clock": "none", "meaning": "Failures since the session began." },
+    "consecutiveUpstreamFailureCount": { "type": "int", "unknown": 0, "clock": "none", "meaning": "Failures since the last answer." },
+    "lastUpstreamSuccessAt": { "type": "time?", "unknown": null, "clock": "wall", "meaning": "The newest answer from any resolver." },
+    "lastUpstreamFailureAt": { "type": "time?", "unknown": null, "clock": "wall", "meaning": "The newest failure." },
+    "lastPrimaryUpstreamSuccessAt": { "type": "time?", "unknown": null, "clock": "wall", "meaning": "The newest answer from the selected resolver." },
+    "lastEncryptedFallbackSuccessAt": { "type": "time?", "unknown": null, "clock": "wall", "meaning": "The newest answer from the encrypted fallback." },
+    "deviceDNSFallbackModeActive": { "type": "bool", "unknown": false, "clock": "none", "meaning": "Device DNS fallback is on." },
+    "lastDeviceDNSFallbackActivatedAt": { "type": "time?", "unknown": null, "clock": "wall", "meaning": "When Device DNS fallback last turned on." },
+    "lastProbeAt": { "type": "time?", "unknown": null, "clock": "wall", "meaning": "The newest probe of the selected resolver." },
+    "lastProbeSucceeded": { "type": "bool?", "unknown": null, "clock": "none", "meaning": "That probe's result." },
+    "lastProbeFailureReason": { "type": "string?", "unknown": null, "clock": "none", "meaning": "That probe's own failure reason." },
+    "consecutiveProbeFailureCount": { "type": "int", "unknown": 0, "clock": "none", "meaning": "Probes failed in a row." },
+    "consecutiveRejectedProbeCount": { "type": "int", "unknown": 0, "clock": "none", "meaning": "Probes refused in a row by a resolver that is reachable." },
+    "lastResponseMilliseconds": { "type": "int?", "unknown": null, "clock": "none", "meaning": "The newest answer's time." },
+    "consecutiveSlowResponseCount": { "type": "int", "unknown": 0, "clock": "none", "meaning": "Slow answers in a row." },
+    "lastSlowResponseAt": { "type": "time?", "unknown": null, "clock": "wall", "meaning": "The newest slow answer." }
+  },
+  "inputs": {
+    "pathSatisfied": { "type": "bool", "unknown": true, "clock": "none", "meaning": "The live path monitor's view, which can lead the health record.", "retiredBy": "every path callback" },
+    "confirmedDevice": { "type": "tier?", "unknown": null, "clock": "none", "meaning": "The Device tier with independent, current, egress-authorized proof after an in-place reread.", "retiredBy": "tier context, same-tier reply, path epoch" },
+    "deviceCaptureOnCurrentRoute": { "type": "bool", "unknown": false, "clock": "none", "meaning": "The Device DNS addresses in use were read on this route, so a restart would read the same ones.", "retiredBy": "route change" },
+    "tunnelOnly": { "type": "bool", "unknown": false, "clock": "none", "meaning": "Every permitted resolver is behind the tunnel.", "retiredBy": "configuration" },
+    "hasDeviceTier": { "type": "bool", "unknown": false, "clock": "none", "meaning": "A configured Device tier owns recapture instead of generic transport repair.", "retiredBy": "configuration" },
+    "repairPermitted": { "type": "bool", "unknown": false, "clock": "none", "meaning": "Startup, filtering and the user's intent permit a repair.", "retiredBy": "read at each decision" },
+    "relaunchGuaranteed": { "type": "bool", "unknown": false, "clock": "none", "meaning": "The system will start the tunnel again after it stops.", "retiredBy": "read at each decision" },
+    "attempts": { "type": "time[]", "unknown": [], "clock": "wall", "meaning": "Restarts that count against the cap. Survives a restart and a roam.", "retiredBy": "the restart window, or proof that the restart worked" },
+    "lastCommitted": { "type": "time?", "unknown": null, "clock": "wall", "meaning": "The newest restart, kept for the cooldown even when it no longer counts.", "retiredBy": "never" },
+    "transition": { "type": "transition?", "unknown": null, "clock": "none", "meaning": "A mode change whose specialist has already recorded its own durable admission.", "retiredBy": "commit, or refusal for any transition but surrender" }
+  },
+  "dns": {
+    "description": "The one record of DNS service. A scenario gives its history as changes, applied in order from a record that has seen nothing.",
+    "change": {
+      "at": { "type": "time", "meaning": "When it happened." },
+      "change": { "type": "dnsChange", "meaning": "What happened." },
+      "answer": { "type": "served|verified", "meaning": "For answered: a client or a check." },
+      "tier": { "type": "tier", "meaning": "For answered: the tier." },
+      "kind": { "type": "resolverKind", "meaning": "For answered: the resolver's kind." },
+      "over": { "type": "identity?", "unknown": null, "meaning": "For answered by T0: the tunnel that carried it." },
+      "device": { "type": "tier?", "unknown": null, "meaning": "For lookupUnserved and probeFailed: the Device tier that was silent." },
+      "silent": { "type": "bool", "unknown": true, "meaning": "For lookupUnserved: no reply, as opposed to an error reply. For the log only." },
+      "checkpointsBehind": { "type": "int", "unknown": 0, "meaning": "For probeFailed and checkFailed: answers and resets since the check began. Above zero, the failure is ignored." }
+    }
+  }
+}

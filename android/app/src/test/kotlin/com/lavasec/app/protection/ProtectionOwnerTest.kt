@@ -68,6 +68,27 @@ class ProtectionOwnerTest {
     }
 
     @Test
+    fun `an accepted command keeps its controls while the status moves under it`() = runTest {
+        val release = CompletableDeferred<Unit>()
+        val controller = RecordingProtectionController()
+        val owner = ProtectionOwner(controller, MutableStateFlow(VpnHealthStatus()),
+            { ProtectionIntentCommit.Committed }, backgroundScope,
+            validateChainedConfigurationForStart = { release.await(); null })
+        assertNull(owner.state.value.acceptedGuard)
+        val request = async { owner.perform(GuardPrimaryAction.TurnOn) }
+        runCurrent()
+        assertEquals(GuardPrimaryAction.TurnOn, owner.state.value.acceptedGuard?.primaryAction)
+        controller.mutable.value = ProtectionState.Paused(20L)
+        runCurrent()
+        assertEquals(GuardPrimaryAction.Resume, owner.state.value.guard.primaryAction)
+        assertEquals(GuardPrimaryAction.TurnOn, owner.state.value.acceptedGuard?.primaryAction)
+        release.complete(Unit)
+        assertTrue(request.await())
+        assertNull(owner.state.value.acceptedGuard)
+        owner.close()
+    }
+
+    @Test
     fun `a thrown setup probe reports a fixed failure without dispatch`() = runTest {
         val controller = RecordingProtectionController()
         val owner = ProtectionOwner(controller, MutableStateFlow(VpnHealthStatus()),

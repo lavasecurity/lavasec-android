@@ -1,7 +1,7 @@
 # Shared React Native launcher (Android)
 
 The launcher imports the canonical RN app reconciled with iOS baseline
-`4e552f33ab973c32539071f327803198f40279f5` through `CanonicalApp.tsx`.
+`d1fc09022ce036ce130642371abf7bab8ee81552` through `CanonicalApp.tsx`.
 `canonical/README.md` records provenance. This is a frontend integration slice,
 not a declaration of Android owner parity or Play release acceptance.
 

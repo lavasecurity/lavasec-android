@@ -14,14 +14,7 @@ test('the shared UI reference and canonical provenance use the same reviewed ups
   expect(require('../scripts/canonical-source.manifest.json').canonical.revision).toBe(reference.revision);
 });
 test.each(Object.entries(reference.files))('%s keeps the complete latest shared body', (file,expected)=>{
-  let text=source(file);
-  if(file==='review/ActivityScreen.tsx'){
-    // Android's native chart producer only supports total. Pin this one capability
-    // guard explicitly; every other byte of the shared screen body remains pinned.
-    const nativeGuard="NativeReview.chooseActivityExport(!!app&&loaded&&!!dates&&chart==='total')";
-    expect(text.split(nativeGuard)).toHaveLength(2);
-    text=text.replace(nativeGuard,'NativeReview.chooseActivityExport(!!app&&loaded&&!!dates)');
-  }
+  const text=source(file);
   expect(hash(withoutImports(text))).toBe(expected);
 });
 test.each(Object.entries(reference.functions))('%s keeps the current shared screen composition',(identity,expected)=>{

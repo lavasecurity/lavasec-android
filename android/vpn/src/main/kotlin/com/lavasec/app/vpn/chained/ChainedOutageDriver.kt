@@ -842,6 +842,9 @@ internal class ChainedOutageDriver(
             rebindReanchorRetried = true
             counters.rebindReanchorRetryCount += 1
             runner?.forceHandshake()
+            // The engine can end the session from inside that call. Its end already started the
+            // ladder, and a confirmation armed now would retire the ladder's own attempt.
+            if (runner == null || supervisor.isTimingAnOutage) return
             rebindConfirmation = armTimer(clock() + REBIND_REANCHOR_RETRY_SECONDS) { next ->
                 rebindUnconfirmed(next)
             }

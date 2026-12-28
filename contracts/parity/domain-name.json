@@ -1,0 +1,38 @@
+{
+  "$contract": "lava-core-parity-fixture",
+  "version": "1.2.0",
+  "model": "DomainName",
+  "swift": "Sources/LavaSecKit/DomainName.swift",
+  "kotlin": "android/foundation/src/main/kotlin/com/lavasec/app/foundation/domain/DomainName.kt",
+  "description": "Language-neutral parity cases for DomainName.normalize / DomainName.parse. Each case feeds the same input to both cores; an accepted case asserts the normalized value, a rejected case asserts the machine-readable reason. Display strings are intentionally NOT part of the contract (they live in platform copy).",
+  "reasons": [
+    "empty",
+    "tooLong",
+    "needsAtLeastTwoLabels",
+    "invalidLabel",
+    "ipAddressNotAllowed"
+  ],
+  "accepted": [
+    { "input": "Example.COM", "normalized": "example.com", "note": "lowercases ASCII" },
+    { "input": "  example.com  ", "normalized": "example.com", "note": "trims surrounding whitespace" },
+    { "input": ".example.com.", "normalized": "example.com", "note": "strips leading dot + trailing dots" },
+    { "input": "example.com...", "normalized": "example.com", "note": "strips repeated trailing dots" },
+    { "input": "CDN-1.ads.example.co.uk", "normalized": "cdn-1.ads.example.co.uk", "note": "subdomains + hyphenated labels" },
+    { "input": "Bücher.Example", "normalized": "xn--bcher-kva.example", "note": "IDNA → punycode" },
+    { "input": "_HTTPS._tcp.Example.com", "normalized": "_https._tcp.example.com", "note": "service names start with an underscore (RFC 8552)" },
+    { "input": "ex_ample.com", "normalized": "ex_ample.com", "note": "some sites use underscores in ordinary names" },
+    { "input": "_dmarc.Bücher.Example", "normalized": "_dmarc.xn--bcher-kva.example", "note": "an underscore beside a label that IDNA converts" }
+  ],
+  "rejected": [
+    { "input": "   ", "reason": "empty" },
+    { "input": "localhost", "reason": "needsAtLeastTwoLabels" },
+    { "input": "-bad.example.com", "reason": "invalidLabel", "note": "label may not start with hyphen" },
+    { "input": "1.1.1.1", "reason": "ipAddressNotAllowed" },
+    { "input": "999.999.999.999", "reason": "ipAddressNotAllowed", "note": "dotted quad shape, not range-checked" },
+    { "input": "2001:4860:4860::8888", "reason": "ipAddressNotAllowed", "note": "contains ':'" },
+    { "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com", "reason": "invalidLabel", "note": "64-char label exceeds 63-byte label limit" }
+  ],
+  "generated": [
+    { "kind": "tooLong", "build": "four 63-char labels joined by '.' (255 bytes) exceeds the 253-byte domain limit", "reason": "tooLong" }
+  ]
+}

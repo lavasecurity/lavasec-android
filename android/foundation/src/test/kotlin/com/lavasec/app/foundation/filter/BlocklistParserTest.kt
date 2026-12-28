@@ -64,10 +64,11 @@ class BlocklistParserTest {
     }
 
     @Test
-    fun `rules version five retains service domains that older prepared artifacts exempted`() {
+    fun `the rules version changes when accepted names or built-in exemptions change`() {
         // The cache version must change with the removed implicit suffix policy; otherwise
-        // a prepared v4 source could keep silently omitting ordinary user-selected rules.
-        assertEquals(5, BlocklistParser.RULES_VERSION)
+        // a prepared v4 source could keep silently omitting ordinary user-selected rules. The
+        // same holds for v5 and names with underscores.
+        assertEquals(6, BlocklistParser.RULES_VERSION)
         val domains = listOf("apple.com", "google.com", "lavasecurity.app")
         val result = BlocklistParser().parse(domains.joinToString("\n").byteInputStream())
         assertEquals(domains.size, result.ruleSet.count)

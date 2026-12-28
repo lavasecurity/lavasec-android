@@ -198,6 +198,13 @@ internal fun productSnapshot(
             put("disabled", !available || !foreground || state.protection?.commandInFlight != false ||
                 state.protection?.reconstructionRequired == true)
             put("commandInFlight", available && foreground && state.protection?.commandInFlight == true)
+            state.protection?.acceptedGuard?.takeIf { available && foreground }?.let { accepted ->
+                put("accepted", JSONObject().apply {
+                    put("lifecycle", accepted.lifecycle.name.lowercase(Locale.ROOT))
+                    put("connectivity", accepted.connectivity.name.lowercase(Locale.ROOT))
+                    put("action", accepted.primaryAction?.wireCode() ?: JSONObject.NULL)
+                })
+            }
             put("canPause", available && foreground && guard?.canPause == true)
             put("pauseUntil", guard?.pause?.deadlineEpochMillis ?: JSONObject.NULL)
             put("message", guard?.message?.name?.lowercase(Locale.ROOT) ?: JSONObject.NULL)

@@ -65,7 +65,7 @@ internal class CredentialConnectivityNotificationOwner(
 
         val now = nowMillis().takeIf { it >= 0L } ?: return
         val policyEvidence = status.notificationEvidence.toPolicyEvidence()
-        val assessment = status.health.assessment
+        val assessment = status.assessment
         val resolved = ProtectionConnectivityNotificationPolicy.resolvedProblemNotificationIds(
             assessment = assessment,
             evidence = policyEvidence,

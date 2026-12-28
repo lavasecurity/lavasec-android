@@ -33,7 +33,7 @@ const destinations = [
   ['Review', Screens.ReviewScreen, 'Review'], ['Share', Screens.ShareScreen, 'Choose a filter to share'],
   ['Import', Screens.ImportScreen, 'Import a filter'], ['TopDomains', Screens.DomainListScreen, 'Top Domains'],
   ['History', History, 'Domain History'], ['Customization', Screens.CustomizationScreen, 'Customization'],
-  ['Guardian', Screens.GuardianScreen, 'Lava Guard'], ['Account', Screens.AccountScreen, 'Account & Backup'],
+  ['Guardian', Screens.GuardianScreen, 'Lava Guard'], ['Account', Screens.AccountScreen, 'Local Backup'],
   ['Upgrade', Screens.UpgradeScreen, 'Lava Security Plus'], ['DNS', Screens.DNSScreen, 'DNS settings'], ['DNSPicker', Screens.DNSPickerScreen, 'Choose DNS'], ['CustomEntry', Screens.CustomEntryScreen, 'Custom DNS'],
   ['DNSPatch', Screens.DNSPatchScreen, 'Patch for iOS 27+'],
   ['Privacy', Screens.PrivacyScreen, 'Privacy & Data'], ['Security', Screens.SecurityScreen, 'Security'],

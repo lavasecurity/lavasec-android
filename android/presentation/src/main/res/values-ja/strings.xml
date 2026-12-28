@@ -558,7 +558,6 @@
     <string name="network_activity_stays_local">この端末に保存されます</string>
     <string name="network_activity_privacy_detail">このデバイスの接続・保護イベントのローカルログです。バグレポートに添付したときだけ当社に送られます。</string>
     <string name="network_activity_retention">この端末に 7 日間保存されます。</string>
-    <string name="network_activity_retention_count">最大 %1$s 件のエントリが保存されます。</string>
     <string name="network_activity_empty">ネットワークアクティビティはまだありません</string>
     <string name="network_activity_disabled_detail">保存されたネットワークアクティビティの項目は消去され、新しいネットワークアクティビティの項目は保存されなくなります。</string>
     <string name="network_activity_clear_title">ローカルのネットワークアクティビティを消去しますか？</string>

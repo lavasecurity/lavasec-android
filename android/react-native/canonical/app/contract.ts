@@ -65,7 +65,13 @@ export type AppSnapshot = {
   };
   navigation?: {serial:number;tab:string;screen:string};
   schema: 1; revision: number; fullApp: true; sourceRevision?:string; generation?:string; foreground?:boolean; available?:boolean; version: string; build: string;
-  protection: {materialIntent?:GuardMaterialIntent;actionTone?:'affirmative'|'quiet'|'recovery';today?:{countsEnabled:boolean;allowed:number;blocked:number};configuring?:boolean;quiet?:boolean;pauseOptions?:{minutes:number;title:string}[];mood:string; title: string; subtitle: string; action: string; disabled: boolean; status: number; paused: boolean; canPause: boolean; needsVPNSetup?: boolean; needsDNSProviderChange?:boolean; rules: number; activity: string};
+  protection: {
+    title:string; subtitle:string; mood:string; materialIntent?:GuardMaterialIntent;
+    actionLayout:'single'|'reconnectAndTurnOff';
+    action:string; actionTone:'affirmative'|'quiet'|'recovery'; disabled:boolean; configuring:boolean; quiet?:boolean;
+    canPause:boolean; pauseOptions?:{minutes:5|10|15;title:string}[]; paused:boolean;
+    status:number; rules:number; activity:string; today?:{countsEnabled:boolean;allowed:number;blocked:number};
+  };
   account: {appleBusy?:boolean;googleBusy?:boolean;signedIn: boolean; status: string; detail: string; appleTitle: string; googleTitle: string; appleConnected: boolean; googleConnected: boolean; busy: boolean; message: string};
   backup: {enablement?:BackupEnablement;detail?:string;needsAttention?:boolean;deletionPending?:boolean;backingUp?:boolean;remoteStatus?:string;remoteAvailable?:boolean;statusUnavailable?:boolean;configured: boolean; title: string; summary: string; automatic: boolean; busy: boolean};
   plus: {enabled: boolean; busy: boolean; checking:boolean; showsYearlyPaidMonthly:boolean; expiration:string; message: string; offers: {id: string; title: string; subtitle: string; price: string; commitmentPrice?: string}[]};
@@ -96,6 +102,10 @@ export type DiscoveryID = 'ios27Patch.settings' | 'ios27Patch.page';
 export type VpnDraftRetirement = {id:string;retirementGeneration:string;nativeHostID:string;retirementLease:string};
 
 export type VPNDraft = {id:string;retirement?:VpnDraftRetirement;revision:number;changed:boolean;containsFullTunnel:boolean;rows:{name:string;mode:string;isEnabled?:boolean}[]};
+
+export type GuardCommand =
+  | {type:'protection.toggle'; blockedAction?:'reconnect'|'turnOff'}
+  | {type:'protection.pause'; minutes:5|10|15};
 
 /** `domains.stage` transfers a standalone review; a limit rejection may offer the contextual Plus flow. */
 export type DomainStageResult = {id:string;standaloneReview:string}|{rejection:{title:string;message:string;limitReached?:boolean}};
@@ -135,8 +145,8 @@ export type AppCommand =
   | {type:'vpn.toggle';key:'setup'|'enabled'|'fallback';value:boolean}
   | {type:'vpn.edit'|'vpn.remove';id:string;index:number}
   | {type: 'discovery.seen'; target: DiscoveryID}
-  | {type: 'reports.sample' | 'refresh' | 'protection.toggle'}
-  | {type: 'protection.pause'; minutes: 5 | 10 | 15}
+  | {type: 'reports.sample' | 'refresh'}
+  | GuardCommand
   | {type: 'navigation.authorize'; surface: 'appUnlock' | 'appSettings' | 'activityViewing' | 'filterEditing' | 'credentials'; newTurn?:boolean}
   | {type: 'navigation.endTurn'}
   | {type:'dns.toggle';context:string;index:number;value:boolean}

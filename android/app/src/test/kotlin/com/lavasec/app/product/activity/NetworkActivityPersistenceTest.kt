@@ -6,6 +6,7 @@ import com.lavasec.app.foundation.activity.*
 import com.lavasec.app.foundation.dns.ResolverFailureReason
 import com.lavasec.app.foundation.health.ProtectionFallback
 import com.lavasec.app.foundation.health.ResolverFallbackCoverage
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import org.json.JSONObject
@@ -21,7 +22,7 @@ import org.robolectric.annotation.Config
 class NetworkActivityPersistenceTest {
     private val context: Context get() = ApplicationProvider.getApplicationContext()
     @Before fun clearFiles() {
-        context.noBackupFilesDir.listFiles()?.filter { it.name.startsWith("network-activity-v1") }?.forEach { it.delete() }
+        context.noBackupFilesDir.listFiles()?.filter { it.name.startsWith("network-activity-") }?.forEach { it.delete() }
     }
 
     @Test fun `retained events survive graph close roll up after restart and clear durably`() {
@@ -36,7 +37,7 @@ class NetworkActivityPersistenceTest {
         val entry = second.loadPage(NetworkActivityPageRequest()).value.rows.single().entry
         assertEquals(1, entry.id)
         assertEquals(2, entry.occurrenceCount)
-        assertEquals(listOf(entry), NetworkActivityJson.decode(second.exportSnapshot()))
+        assertEquals(listOf(entry), NetworkActivityJson.decode(second.exportSnapshot().bytes()))
         assertEquals(1_000_000L, entry.firstOccurrenceEpochMillis)
         second.clear()
         second.close()
@@ -47,12 +48,12 @@ class NetworkActivityPersistenceTest {
 
     @Test fun `restart prunes expired rows and retention disabled launch erases saved data`() {
         val disk = AndroidNetworkActivityPersistence(context)
-        disk.save(listOf(NetworkActivityEntry(1, 1000, event = NetworkActivityEvent.ProtectionConnected, capturedState = state())))
+        disk.append(NetworkActivityEntry(1, 1000, event = NetworkActivityEvent.ProtectionConnected, capturedState = state()), 1000)
         val expired = CredentialNetworkActivityRuntimeStore({ NetworkActivityContract.RETENTION_MILLIS + 1001 }, disk)
         assertTrue(expired.loadPage(NetworkActivityPageRequest()).value.rows.isEmpty())
         assertTrue(disk.load().isEmpty())
         expired.close()
-        disk.save(listOf(NetworkActivityEntry(2, 2000, event = NetworkActivityEvent.ProtectionConnected, capturedState = state())))
+        disk.append(NetworkActivityEntry(2, 2000, event = NetworkActivityEvent.ProtectionConnected, capturedState = state()), 2000)
         val disabled = CredentialNetworkActivityRuntimeStore({ 2000 }, disk, retainExisting = false)
         assertTrue(disabled.loadPage(NetworkActivityPageRequest()).value.rows.isEmpty())
         assertTrue(disk.load().isEmpty())
@@ -64,7 +65,9 @@ class NetworkActivityPersistenceTest {
         var saved = emptyList<NetworkActivityEntry>()
         val disk = object : NetworkActivityPersistence {
             override fun load() = saved
-            override fun save(entries: List<NetworkActivityEntry>) { if (fail) throw IOException("disk"); saved = entries.toList() }
+            override fun append(entry: NetworkActivityEntry, nowEpochMillis: Long) { if (fail) throw IOException("disk"); saved = saved + entry }
+            override fun rewrite(days: Set<Long>, entries: List<NetworkActivityEntry>) = error("no row was dropped")
+            override fun clear() { if (fail) throw IOException("disk"); saved = emptyList() }
         }
         val store = CredentialNetworkActivityRuntimeStore({ 10_000 }, disk)
         store.record(NetworkActivityEvent.ProtectionConnected, state(), 1000)
@@ -106,13 +109,15 @@ class NetworkActivityPersistenceTest {
             NetworkActivityEvent.NetworkSettingsReapplyFailed(NetworkActivitySettingsFailureReason.PLATFORM_REJECTED),
         )
         val entries = events.mapIndexed { i, event -> NetworkActivityEntry(i.toLong() + 1, 1000, event = event, capturedState = state()) }
-        val bytes = NetworkActivityJson.encode(entries)
+        val bytes = NetworkActivityExport { NetworkActivityJson.write(entries, it) }.bytes()
         assertEquals(entries, NetworkActivityJson.decode(bytes))
         val future = JSONObject(bytes.toString(Charsets.UTF_8)).put("version", 2)
         assertTrue(runCatching { NetworkActivityJson.decode(future.toString().toByteArray()) }.isFailure)
         future.put("version", 1).getJSONArray("rows").getJSONObject(0).getJSONObject("event").put("type", "java.lang.Runtime")
         assertTrue(runCatching { NetworkActivityJson.decode(future.toString().toByteArray()) }.isFailure)
     }
+
+    private fun NetworkActivityExport.bytes() = ByteArrayOutputStream().also(::writeTo).toByteArray()
 
     private fun state() = NetworkActivityCapturedState(NetworkActivityProtectionState.PROTECTED,
         NetworkActivityConnectivityState.HEALTHY, NetworkActivityNetworkKind.WIFI, true,

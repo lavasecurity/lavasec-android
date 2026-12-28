@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "lockSha256": "74a08ede700c83c025fc1cd768c304bbd8f457665332f2f288a9da11070f2114",
+  "lockSha256": "e36d60fdabb1cf2b2b164438fd85fcf2332a792dd05b8dc65d5c00b6f3e5ea27",
   "notices": [
     {
       "id": "native/hermes-android",

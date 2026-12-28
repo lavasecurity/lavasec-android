@@ -10,6 +10,7 @@ import java.lang.reflect.Field
 import java.lang.reflect.Modifier
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -29,7 +30,9 @@ class NetworkActivityContractTest {
 
     @Test
     fun `normalization caps rows and orders newest first with higher id breaking ties`() {
-        val entries = (1L..301L).map { id ->
+        val cap = NetworkActivityContract.MAX_ROWS
+        val oldest = cap.toLong() + 1L
+        val entries = (1L..oldest).map { id ->
             entry(
                 id = id,
                 latestOccurrenceEpochMillis = now - id,
@@ -37,12 +40,12 @@ class NetworkActivityContractTest {
             )
         } + listOf(
             entry(
-                id = 700L,
+                id = oldest + 1L,
                 latestOccurrenceEpochMillis = now,
                 event = networkChanged(to = NetworkActivityNetworkKind.CELLULAR),
             ),
             entry(
-                id = 900L,
+                id = oldest + 2L,
                 latestOccurrenceEpochMillis = now,
                 event = NetworkActivityEvent.ReconnectNeeded(
                     NetworkActivityReconnectReason.ResolverFailure(
@@ -54,9 +57,57 @@ class NetworkActivityContractTest {
 
         val normalized = NetworkActivityContract.normalize(entries, now)
 
-        assertEquals(300, normalized.size)
-        assertEquals(listOf(900L, 700L), normalized.take(2).map { it.id })
-        assertFalse(normalized.any { it.id == 301L })
+        assertEquals(cap, normalized.size)
+        assertEquals(listOf(oldest + 2L, oldest + 1L), normalized.take(2).map { it.id })
+        assertFalse(normalized.any { it.id == oldest })
+    }
+
+    @Test
+    fun `a roaming phone's full week outlasts the old 300 row cut`() {
+        val perDay = 400
+        val step = 24L * 60L * 60L * 1_000L / perDay
+        val entries = (1..perDay * 7).map { index ->
+            entry(
+                id = index.toLong(),
+                latestOccurrenceEpochMillis = now - index * step + step,
+                event = NetworkActivityEvent.ProtectionConnected,
+            )
+        }
+
+        assertEquals(entries.size, NetworkActivityContract.normalize(entries, now).size)
+    }
+
+    @Test
+    fun `recording names the row an event created or rolled up into`() {
+        val first = entry(id = 1L, latestOccurrenceEpochMillis = now - 1_000L, event = NetworkActivityEvent.ProtectionConnected)
+        val created = NetworkActivityContract.recording(emptyList(), first, now)
+        assertEquals(first, created.changed)
+
+        val rolledUp = NetworkActivityContract.recording(created.entries, first.copy(id = 2L, latestOccurrenceEpochMillis = now, firstOccurrenceEpochMillis = now), now)
+        assertEquals(rolledUp.entries.single(), rolledUp.changed)
+        assertEquals(1L to 2, rolledUp.changed?.let { it.id to it.occurrenceCount })
+
+        val stale = now - NetworkActivityContract.RETENTION_MILLIS - 1L
+        val outside = NetworkActivityContract.recording(rolledUp.entries, first.copy(id = 3L, latestOccurrenceEpochMillis = stale, firstOccurrenceEpochMillis = stale), now)
+        assertNull(outside.changed)
+        assertEquals(rolledUp.entries, outside.entries)
+    }
+
+    @Test
+    fun `recording names no row when a full log drops the new one`() {
+        val full = (1..NetworkActivityContract.MAX_ROWS).map { index ->
+            entry(id = index.toLong(), latestOccurrenceEpochMillis = now - index, event = NetworkActivityEvent.ProtectionConnected)
+        }
+        // The clock stepped back, so the newest event sorts below every kept row.
+        val late = entry(
+            id = full.size + 1L, latestOccurrenceEpochMillis = now - full.size - 200_000L,
+            event = NetworkActivityEvent.DeviceDnsFallbackRecovered,
+        )
+
+        val recording = NetworkActivityContract.recording(full, late, now)
+
+        assertEquals(full, recording.entries)
+        assertNull(recording.changed)
     }
 
     @Test

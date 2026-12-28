@@ -193,7 +193,7 @@ class DeviceResolverSmokeProbeInstrumentationTest {
     private class SentinelPolicy : OwnedDnsPolicyRuntime {
         override val identity = ProxyPolicyIdentity(ConfigurationIdentity(1, "controlled-smoke"), "d".repeat(64), 1, 1)
         override val proxy = object : DnsProxy {
-            override fun plan(packet: ByteArray, engine: ReadyDnsEngine): ProxyPlan = error("smoke entered product query policy")
+            override fun plan(packet: ByteArray, engine: ReadyDnsEngine, deadlineNanos: Long?): ProxyPlan = error("smoke entered product query policy")
             override fun planUnavailable(packet: ByteArray, reason: ProtectionUnavailableReason): ProxyPlan = error("smoke entered product query policy")
             override fun rejectOverloaded(plan: ProxyPlan.Forward): ProxyResult = error("smoke entered product query policy")
             override suspend fun execute(plan: ProxyPlan.Forward): ProxyResult = error("smoke entered product query policy")

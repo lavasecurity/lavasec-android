@@ -9,7 +9,6 @@ import {ConnectionPanel,StoryColumns,StoryStack} from '../review/story-scaffold'
 import {connectionStages} from '../review/connection-model';
 import {ListRow} from '../review/scaffold';
 import {colors} from '../src/colors';
-import {AccountScreen} from '../review/SettingsScreens';
 
 function LocalBackupActions(){
   const backup=useExclusiveAppAction('backup');
@@ -31,9 +30,7 @@ function LocalBackupActions(){
 }
 
 export function EditionAccountScreen(){
-  const {live}=useReview();
-  if(live?.edition?.accounts!==false)return <AccountScreen/>;
-  return <Screen><SettingsIntro summary="Save an encrypted file and restore it on another device or Lava edition. Keep your password or recovery phrase separately; Lava cannot recover it."/>
+  return <Screen><SettingsIntro summary="Keep the file and recovery phrase in separate places."/>
     <LocalBackupActions/>
   </Screen>;
 }
@@ -49,11 +46,10 @@ export function EditionSettingsScreen(){
     onExplore={()=>nav.navigate('Explore')}/>}
     secondary={<StoryStack>
       <SettingsGroup title="Your Lava">
-        <Row intent="page" icon={foss?'lock.fill':'person.crop.circle'} title={foss?'Local Backup':'Account & Backup'} onPress={()=>nav.navigate('Account')}/>
+        <Row intent="page" icon="lock.fill" title="Local Backup" onPress={()=>nav.navigate('Account')}/>
         <Row intent="page" icon="slider.horizontal.3" title="Customization" onPress={()=>nav.navigate('Customization')}/>
         {!foss&&<Row intent="page" icon="shield.fill" title={live?.plus?.enabled?'Thank you for using Lava Plus':'Get Lava Plus today'} onPress={()=>nav.navigate('Upgrade')}/>}
       </SettingsGroup>
-      {foss?<SettingsIntro summary="FOSS edition · All local features are available. Accounts and cloud backup are available in the Google Play edition."/>:<LocalBackupActions/>}
       <SettingsGroup title="Privacy & security">
         <Row intent="page" icon="eyeglasses" testID="row.Privacy & data" title="Privacy & Data" onPress={()=>nav.navigate('Privacy')}/>
         <Row intent="page" icon="lock.fill" title="Security" onPress={()=>nav.navigate('Security')}/>

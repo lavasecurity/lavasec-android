@@ -47,7 +47,8 @@ merge, dispatch token, or cross-repository checkout is required.
 Before tagging an internal candidate:
 
 1. Merge the reviewed Android change into `main`, including
-   `release-notes/en-US.txt`. Notes must be nonempty, at most 500 characters,
+   `release-notes/en-US.txt` and private `release/android/qa-notes.txt`.
+   The concatenated notes must be nonempty, at most 500 characters,
    and contain no control characters except line feeds.
 2. Wait for Android CI, both API 28/36 device jobs, and Android release controller
    tests to pass for that exact `main` commit. The tag preflight checks successful
@@ -107,18 +108,18 @@ the resolved release graph, package/component manifest decoded from the actual A
 with checksum-pinned bundletool, and actual DEX for
 excluded billing/Google integrations, retaining their digest-bound audit receipt.
 The existing API 28/36 journeys remain Play-specific; FOSS needs its own no-Google,
-traffic, backup/migration and coexistence acceptance before launch. The protected
-internal tag controller continues to build/sign/upload only Play, with its existing
-exact-commit, source-check, upload-inventory and certificate controls.
+traffic, backup/migration and coexistence acceptance before launch. RC tags also build a separately signed
+`com.lavasec.app.foss.qa` APK in the private `foss-qa-signing` environment.
+Only Play goes to internal testing.
 
-The separate external stable controller must be qualified against these inputs
-before dispatch. The legacy controller checkout inspected during this change still
-used JDK 17, unflavored `bundleRelease`/output paths and lacked the current native
-and React Native preparation; it cannot serve as evidence that the new public
-snapshot is deliverable. Update and test the actual controller's JDK/toolchains,
-Play flavor tasks, native/JS preparation and packaged-runtime verification in its
-owner repository before enabling an external stable upload. This Android change
-updates the internal controller only and does not authorize production delivery.
+Promotion remains manual. After the reviewed public snapshot lands, a separate
+stable tag builds both editions. It publishes FOSS to
+[GitHub Releases](android-release-artifacts.md) first, then adds the Play bundle after its own approval.
+The private external controller consumes the exact published Play AAB. Supply
+its SHA-256 and the pinned source and controller commits. Verify the default
+dry run before approving a real closed alpha upload. Production rollout stays
+manual. The [F-Droid check](../release/fdroid/README.md) rebuilds the public
+source and prepares inclusion metadata only after signature comparison.
 
 For local packaging inspection after building:
 

@@ -177,6 +177,42 @@ object DnsMessage {
         return addressResponse(query, question, address, ttl)
     }
 
+    /**
+     * A local "name exists, no such record" reply. Its SOA lets the client remember the answer for
+     * [ttl] seconds and stop asking (RFC 2308, type 2). The parent of the queried name stands for the
+     * local policy zone, and the reserved `.invalid` names create no real DNS dependency.
+     */
+    internal fun noRecordResponse(query: ByteArray, question: DnsQuestion, ttl: Long): ByteArray {
+        require(ttl in 0..0xffff_ffffL) { "TTL must fit an unsigned 32-bit DNS field" }
+        val questionBytes = question.validatedQuestionBytes(query)
+        val soa = ByteArrayOutputStream()
+        for (name in listOf("lava.invalid", "hostmaster.lava.invalid")) {
+            for (label in name.split('.')) {
+                soa.write(label.length)
+                soa.write(label.toByteArray(Charsets.US_ASCII))
+            }
+            soa.write(ROOT_LABEL)
+        }
+        for (value in listOf(1L, 3_600L, 600L, 86_400L, ttl)) soa.appendUInt32(value)
+
+        val response = ByteArrayOutputStream(HEADER_BYTES + questionBytes.size + 12 + soa.size())
+        response.appendUInt16(question.transactionId)
+        response.appendUInt16(responseFlags(query, rcode = 0) or AUTHORITATIVE_FLAG)
+        response.appendUInt16(1)
+        response.appendUInt16(0)
+        response.appendUInt16(1)
+        response.appendUInt16(0)
+        response.write(questionBytes)
+        val parentOffset = HEADER_BYTES + 1 + (questionBytes[0].toInt() and 0xff)
+        response.appendUInt16(COMPRESSION_POINTER or parentOffset)
+        response.appendUInt16(SOA_RECORD_TYPE)
+        response.appendUInt16(INTERNET_CLASS)
+        response.appendUInt32(ttl)
+        response.appendUInt16(soa.size())
+        response.write(soa.toByteArray())
+        return response.toByteArray()
+    }
+
     fun bootstrapResponse(
         query: ByteArray,
         ipv4Address: ByteArray,
@@ -306,6 +342,9 @@ object DnsMessage {
     }
 
     private const val RESPONSE_FLAG = 0x8000
+    private const val AUTHORITATIVE_FLAG = 0x0400
+    private const val COMPRESSION_POINTER = 0xc000
+    private const val SOA_RECORD_TYPE = 6
     private const val RECURSION_DESIRED_FLAG = 0x0100
     private const val RECURSION_AVAILABLE_FLAG = 0x0080
     private const val OPCODE_SHIFT = 11

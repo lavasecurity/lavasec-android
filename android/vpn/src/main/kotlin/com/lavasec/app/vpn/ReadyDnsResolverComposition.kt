@@ -91,6 +91,9 @@ internal class ProductionReadyDnsResolverFactory internal constructor(
                 resolverPlan,
                 registry,
             ->
+            fun ordered(peers: List<java.net.InetAddress>) = DeviceDnsAddressPolicy.bootstrapOrder(
+                peers, networkContext.isCellular, networkContext.dnsServers,
+            )
             fun dotRuntime(endpoint: CustomDotEndpoint, bootstrap: List<java.net.InetAddress>): ReadyDnsMullvadRuntime = CustomDotRuntime(
                 epoch = epoch,
                 networkContext = networkContext,
@@ -98,12 +101,12 @@ internal class ProductionReadyDnsResolverFactory internal constructor(
                 protector = dohSocketProtector,
                 binder = dohSocketBinder,
                 endpoint = endpoint,
-                bootstrapAddresses = bootstrap,
+                bootstrapAddresses = ordered(bootstrap),
                 clock = clock,
             )
             fun doqRuntime(endpoint: CustomDoqEndpoint, bootstrap: List<java.net.InetAddress>): ReadyDnsMullvadRuntime = CustomDoqRuntime(
                 epoch, networkContext, registry, deviceSocketPlatform, endpoint, clock = clock,
-                bootstrapAddresses = bootstrap,
+                bootstrapAddresses = ordered(bootstrap),
             )
             fun dohRuntime(endpoint: String?, bootstrap: List<java.net.InetAddress>): ReadyDnsMullvadRuntime = DefaultReadyDnsMullvadRuntime(
                 MullvadDohRuntime(
@@ -115,9 +118,10 @@ internal class ProductionReadyDnsResolverFactory internal constructor(
                     endpoint = endpoint?.toHttpUrl() ?: MullvadDohEndpoint.url,
                     clock = clock,
                     dns = when {
-                        bootstrap.isNotEmpty() -> CatalogDohBootstrap(checkNotNull(endpoint).toHttpUrl().host, bootstrap)
+                        bootstrap.isNotEmpty() -> CatalogDohBootstrap(checkNotNull(endpoint).toHttpUrl().host, ordered(bootstrap))
                         endpoint != null -> NetworkDohBootstrap(networkContext.network)
-                        else -> MullvadDohEndpoint
+                        else -> CatalogDohBootstrap(MullvadDohEndpoint.url.host,
+                            ordered(MullvadDohEndpoint.lookup(MullvadDohEndpoint.url.host)))
                     },
                 ),
             )

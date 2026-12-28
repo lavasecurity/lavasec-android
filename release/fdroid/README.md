@@ -8,7 +8,8 @@ protected signing environment. The verification job has no signing access.
 After a successful stable release, **Verify F-Droid rebuild** checks out the exact
 commit, verifies the tag, rebuilds the FOSS APK and compares it with the published
 APK using apksigcopier. A maintainer can repeat the check by dispatching it with
-the published tag. A mismatch blocks metadata generation. Investigate differences
+the published tag. Dispatch it when Play signing was rejected or failed, because the
+automatic check needs the whole release run to succeed. A mismatch blocks metadata generation. Investigate differences
 with diffoscope and fix the source build before resubmitting.
 
 For initial inclusion, download the verified `fdroiddata-review` artifact and

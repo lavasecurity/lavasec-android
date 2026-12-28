@@ -7,6 +7,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 internal object ResolverExecutionBudget {
     const val WHOLE_QUERY_NANOS = 12_000_000_000L
     const val TIER_NANOS = 1_800_000_000L
+    fun clientDeadline(clock: MonotonicClock): Long = after(clock.nowNanos(), WHOLE_QUERY_NANOS)
+
     fun whole(request: ResolverRequest, clock: MonotonicClock): ResolverRequest {
         val deadline = request.wholeQueryDeadlineNanos ?: after(clock.nowNanos(), WHOLE_QUERY_NANOS)
         return request.bounded(deadline, request.absoluteDeviceDeadlineNanos ?: deadline)

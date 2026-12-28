@@ -248,7 +248,7 @@ class LavaReactProductJourneyTest {
         journey.waitLabel("Your Lava")
         val returnToSettings = captureSettingsReturn(journey)
         for ((route, marker) in listOf(
-            "Account & backup" to "Encrypted backup",
+            "Local Backup" to "Local encrypted backup",
             "Privacy & data" to "Local logs",
             "Security" to "Authentication method",
             "Network activity" to "Clear network activity",
@@ -259,9 +259,10 @@ class LavaReactProductJourneyTest {
             journey.click(route)
             journey.waitLabel(marker)
             journey.assertNoFallback()
-            if (route == "Account & backup") {
-                journey.waitLabel("Not signed in")
-                assertFalse("Route traversal must not sign in", journey.snapshot().getJSONObject("account").getBoolean("signedIn"))
+            if (route == "Local Backup") {
+                journey.waitLabel("Export encrypted backup")
+                journey.waitLabel("Import encrypted backup")
+                journey.assertLocalBackupOnly()
             }
             if (route == "Legal Notices") {
                 val legalScroll = journey.scrollRegionContaining("Search notices")
