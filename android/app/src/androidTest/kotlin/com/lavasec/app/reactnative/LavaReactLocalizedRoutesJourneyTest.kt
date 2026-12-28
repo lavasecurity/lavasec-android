@@ -226,10 +226,10 @@ class LavaReactLocalizedRoutesJourneyTest {
                 }
             }
             val settingsSerial = presentationReceipt(journey, accountHost, fixture.generation).first
-            journey.click(copy["Account & Backup"])
-            requireCopy(journey, copy, "Not signed in")
-            revealCopy(journey, copy, "Ready after sign-in")
-            requireCheckable(journey, copy, "Enable backup", checked = false, enabled = false)
+            journey.click(copy["Local Backup"])
+            requireCopy(journey, copy, "Local encrypted backup")
+            revealCopy(journey, copy, "Export encrypted backup")
+            revealCopy(journey, copy, "Import encrypted backup")
             fixture.assertUnchanged()
             try {
                 journey.await("${copy.tag} Account exact newer native presentation is measured before one Back") {
@@ -306,7 +306,7 @@ class LavaReactLocalizedRoutesJourneyTest {
             fixture.assertUnchanged()
             journey.assertNoFallback()
             returnToSettings()
-            println("LAVA_UI_LOCALIZED_ROUTES tag=${copy.tag} routes=Account,Security,Plus backup=signed-out-disabled nativePasscode=masked-cancelled billing=no-purchase-action")
+            println("LAVA_UI_LOCALIZED_ROUTES tag=${copy.tag} routes=Account,Security,Plus backup=local-files nativePasscode=masked-cancelled billing=no-purchase-action")
         }
     }
 
@@ -555,7 +555,7 @@ class LavaReactLocalizedRoutesJourneyTest {
             assertEquals("Native Cancel preserves every security preference", security, securityPreferences.load())
             assertEquals(PasscodeCredentialState.Absent, verifier.credentialState())
             val snapshot = journey.snapshot()
-            assertFalse("The actual account remains signed out", snapshot.getJSONObject("account").getBoolean("signedIn"))
+            journey.assertLocalBackupOnly(snapshot)
             assertFalse("The actual free entitlement is never fabricated", snapshot.getJSONObject("plus").getBoolean("enabled"))
             assertFalse("A locale route cannot leave a library draft", snapshot.optJSONObject("libraryEditing")?.optBoolean("active") == true)
             assertFalse("A locale route cannot leave a filter draft", snapshot.optJSONObject("filterSession")?.optBoolean("editing") == true)
@@ -600,8 +600,11 @@ private val LOCALIZED_ROUTE_COPY = listOf(
         "Cancel editing" to "Cancel editing", "Import" to "Import", "Scan a QR code" to "Scan a QR code",
         "Import from Photo" to "Import from photo", "Enter a code" to "Enter a code", "Enter a setup code" to "Enter a setup code",
         "Setup code" to "Setup code", "Continue" to "Continue", "Settings" to "Settings",
-        "Your connection" to "Your connection", "Account & Backup" to "Account & backup", "Not signed in" to "Not signed in",
-        "Ready after sign-in" to "Ready after sign-in", "Enable backup" to "Enable backup", "Security" to "Security",
+        "Your connection" to "Your connection", "Local Backup" to "Local Backup",
+        "Local encrypted backup" to "Local encrypted backup",
+        "Export encrypted backup" to "Export encrypted backup",
+        "Import encrypted backup" to "Import encrypted backup",
+        "Security" to "Security",
         "Authentication method" to "Authentication method", "Passcode" to "Passcode", "Get Lava Plus today" to "Get Lava Plus today",
         "Choose a plan" to "Choose a plan", "Google Play Terms" to "Google Play Terms",
         "Filter name" to "Filter name", "Back" to "Back",
@@ -615,8 +618,11 @@ private val LOCALIZED_ROUTE_COPY = listOf(
         "Cancel editing" to "Bearbeiten abbrechen", "Import" to "Importieren", "Scan a QR code" to "QR-Code scannen",
         "Import from Photo" to "Aus Foto importieren", "Enter a code" to "Code eingeben", "Enter a setup code" to "Einrichtungscode eingeben",
         "Setup code" to "Einrichtungscode", "Continue" to "Weiter", "Settings" to "Einstellungen",
-        "Your connection" to "Deine Verbindung", "Account & Backup" to "Konto & Backup", "Not signed in" to "Nicht angemeldet",
-        "Ready after sign-in" to "Bereit nach der Anmeldung", "Enable backup" to "Backup aktivieren", "Security" to "Sicherheit",
+        "Your connection" to "Deine Verbindung", "Local Backup" to "Lokale Sicherung",
+        "Local encrypted backup" to "Verschlüsselte lokale Sicherung",
+        "Export encrypted backup" to "Verschlüsselte Sicherung exportieren",
+        "Import encrypted backup" to "Verschlüsselte Sicherung importieren",
+        "Security" to "Sicherheit",
         "Authentication method" to "Authentifizierungsmethode", "Passcode" to "Code", "Get Lava Plus today" to "Hol dir heute Lava Plus",
         "Choose a plan" to "Plan auswählen", "Google Play Terms" to "Google Play-Nutzungsbedingungen",
         "Filter name" to "Filtername", "Back" to "Zurück",
@@ -630,8 +636,11 @@ private val LOCALIZED_ROUTE_COPY = listOf(
         "Cancel editing" to "Cancelar edición", "Import" to "Importar", "Scan a QR code" to "Escanear un código QR",
         "Import from Photo" to "Importar desde una foto", "Enter a code" to "Introduce un código", "Enter a setup code" to "Introduce un código de configuración",
         "Setup code" to "Código de configuración", "Continue" to "Continuar", "Settings" to "Ajustes",
-        "Your connection" to "Tu conexión", "Account & Backup" to "Cuenta y copia de seguridad", "Not signed in" to "No has iniciado sesión",
-        "Ready after sign-in" to "Listo tras iniciar sesión", "Enable backup" to "Activar copia de seguridad", "Security" to "Seguridad",
+        "Your connection" to "Tu conexión", "Local Backup" to "Copia de seguridad local",
+        "Local encrypted backup" to "Copia de seguridad local cifrada",
+        "Export encrypted backup" to "Exportar copia de seguridad cifrada",
+        "Import encrypted backup" to "Importar copia de seguridad cifrada",
+        "Security" to "Seguridad",
         "Authentication method" to "Método de autenticación", "Passcode" to "Código", "Get Lava Plus today" to "Consigue Lava Plus hoy",
         "Choose a plan" to "Elige un plan", "Google Play Terms" to "Condiciones de Google Play",
         "Filter name" to "Nombre del filtro", "Back" to "Atrás",
@@ -645,8 +654,11 @@ private val LOCALIZED_ROUTE_COPY = listOf(
         "Cancel editing" to "Annuler la modification", "Import" to "Importer", "Scan a QR code" to "Scanner un code QR",
         "Import from Photo" to "Importer depuis une photo", "Enter a code" to "Saisir un code", "Enter a setup code" to "Saisir un code de configuration",
         "Setup code" to "Code de configuration", "Continue" to "Continuer", "Settings" to "Réglages",
-        "Your connection" to "Votre connexion", "Account & Backup" to "Compte et sauvegarde", "Not signed in" to "Non connecté",
-        "Ready after sign-in" to "Prêt après la connexion", "Enable backup" to "Activer la sauvegarde", "Security" to "Sécurité",
+        "Your connection" to "Votre connexion", "Local Backup" to "Sauvegarde locale",
+        "Local encrypted backup" to "Sauvegarde locale chiffrée",
+        "Export encrypted backup" to "Exporter une sauvegarde chiffrée",
+        "Import encrypted backup" to "Importer une sauvegarde chiffrée",
+        "Security" to "Sécurité",
         "Authentication method" to "Méthode d’authentification", "Passcode" to "Code", "Get Lava Plus today" to "Passez à Lava Plus dès aujourd’hui",
         "Choose a plan" to "Choisir une offre", "Google Play Terms" to "Conditions de Google Play",
         "Filter name" to "Nom du filtre", "Back" to "Retour",
@@ -660,8 +672,11 @@ private val LOCALIZED_ROUTE_COPY = listOf(
         "Cancel editing" to "Annulla la modifica", "Import" to "Importa", "Scan a QR code" to "Scansiona un codice QR",
         "Import from Photo" to "Importa da foto", "Enter a code" to "Inserisci un codice", "Enter a setup code" to "Inserisci un codice di configurazione",
         "Setup code" to "Codice di configurazione", "Continue" to "Continua", "Settings" to "Impostazioni",
-        "Your connection" to "La tua connessione", "Account & Backup" to "Account e backup", "Not signed in" to "Accesso non effettuato",
-        "Ready after sign-in" to "Pronto dopo l’accesso", "Enable backup" to "Attiva backup", "Security" to "Sicurezza",
+        "Your connection" to "La tua connessione", "Local Backup" to "Backup locale",
+        "Local encrypted backup" to "Backup locale crittografato",
+        "Export encrypted backup" to "Esporta backup crittografato",
+        "Import encrypted backup" to "Importa backup crittografato",
+        "Security" to "Sicurezza",
         "Authentication method" to "Metodo di autenticazione", "Passcode" to "Codice", "Get Lava Plus today" to "Passa a Lava Plus oggi",
         "Choose a plan" to "Scegli un piano", "Google Play Terms" to "Termini di Google Play",
         "Filter name" to "Nome del filtro", "Back" to "Indietro",
@@ -675,8 +690,11 @@ private val LOCALIZED_ROUTE_COPY = listOf(
         "Cancel editing" to "編集をキャンセル", "Import" to "読み込む", "Scan a QR code" to "QR コードをスキャン",
         "Import from Photo" to "写真から読み込む", "Enter a code" to "コードを入力", "Enter a setup code" to "セットアップコードを入力",
         "Setup code" to "セットアップコード", "Continue" to "続ける", "Settings" to "設定",
-        "Your connection" to "接続の流れ", "Account & Backup" to "アカウントとバックアップ", "Not signed in" to "未サインイン",
-        "Ready after sign-in" to "サインイン後に利用可能", "Enable backup" to "バックアップを有効にする", "Security" to "セキュリティ",
+        "Your connection" to "接続の流れ", "Local Backup" to "ローカルバックアップ",
+        "Local encrypted backup" to "暗号化したローカルバックアップ",
+        "Export encrypted backup" to "暗号化したバックアップを書き出す",
+        "Import encrypted backup" to "暗号化したバックアップを読み込む",
+        "Security" to "セキュリティ",
         "Authentication method" to "認証方法", "Passcode" to "パスコード", "Get Lava Plus today" to "Lava Plusを始めよう",
         "Choose a plan" to "プランを選択", "Google Play Terms" to "Google Play 利用規約",
         "Filter name" to "フィルター名", "Back" to "戻る",
@@ -690,8 +708,11 @@ private val LOCALIZED_ROUTE_COPY = listOf(
         "Cancel editing" to "편집 취소", "Import" to "가져오기", "Scan a QR code" to "QR 코드 스캔",
         "Import from Photo" to "사진에서 가져오기", "Enter a code" to "코드 입력", "Enter a setup code" to "설정 코드 입력",
         "Setup code" to "설정 코드", "Continue" to "계속", "Settings" to "설정",
-        "Your connection" to "내 연결", "Account & Backup" to "계정 및 백업", "Not signed in" to "로그인하지 않음",
-        "Ready after sign-in" to "로그인 후 사용 가능", "Enable backup" to "백업 활성화", "Security" to "보안",
+        "Your connection" to "내 연결", "Local Backup" to "로컬 백업",
+        "Local encrypted backup" to "암호화된 로컬 백업",
+        "Export encrypted backup" to "암호화된 백업 내보내기",
+        "Import encrypted backup" to "암호화된 백업 가져오기",
+        "Security" to "보안",
         "Authentication method" to "인증 방법", "Passcode" to "암호", "Get Lava Plus today" to "지금 Lava Plus를 시작하세요",
         "Choose a plan" to "플랜 선택", "Google Play Terms" to "Google Play 약관",
         "Filter name" to "필터 이름", "Back" to "뒤로",
@@ -705,8 +726,11 @@ private val LOCALIZED_ROUTE_COPY = listOf(
         "Cancel editing" to "Cancelar edição", "Import" to "Importar", "Scan a QR code" to "Ler um código QR",
         "Import from Photo" to "Importar de uma foto", "Enter a code" to "Digite um código", "Enter a setup code" to "Inserir um código de configuração",
         "Setup code" to "Código de configuração", "Continue" to "Continuar", "Settings" to "Ajustes",
-        "Your connection" to "Sua conexão", "Account & Backup" to "Conta e backup", "Not signed in" to "Não conectado",
-        "Ready after sign-in" to "Pronto após o login", "Enable backup" to "Ativar backup", "Security" to "Segurança",
+        "Your connection" to "Sua conexão", "Local Backup" to "Backup local",
+        "Local encrypted backup" to "Backup local criptografado",
+        "Export encrypted backup" to "Exportar backup criptografado",
+        "Import encrypted backup" to "Importar backup criptografado",
+        "Security" to "Segurança",
         "Authentication method" to "Método de autenticação", "Passcode" to "Código", "Get Lava Plus today" to "Adquira o Lava Plus hoje",
         "Choose a plan" to "Escolha um plano", "Google Play Terms" to "Termos do Google Play",
         "Filter name" to "Nome do filtro", "Back" to "Voltar",
@@ -720,8 +744,11 @@ private val LOCALIZED_ROUTE_COPY = listOf(
         "Cancel editing" to "取消编辑", "Import" to "导入", "Scan a QR code" to "扫描 QR 码",
         "Import from Photo" to "从照片导入", "Enter a code" to "输入代码", "Enter a setup code" to "输入设置代码",
         "Setup code" to "设置代码", "Continue" to "继续", "Settings" to "设置",
-        "Your connection" to "你的连接", "Account & Backup" to "账户与备份", "Not signed in" to "未登录",
-        "Ready after sign-in" to "登录后即可使用", "Enable backup" to "启用备份", "Security" to "安全",
+        "Your connection" to "你的连接", "Local Backup" to "本地备份",
+        "Local encrypted backup" to "加密的本地备份",
+        "Export encrypted backup" to "导出加密备份",
+        "Import encrypted backup" to "导入加密备份",
+        "Security" to "安全",
         "Authentication method" to "验证方法", "Passcode" to "密码", "Get Lava Plus today" to "今天就升级 Lava Plus",
         "Choose a plan" to "选择方案", "Google Play Terms" to "Google Play 条款",
         "Filter name" to "筛选器名称", "Back" to "返回",
@@ -735,8 +762,11 @@ private val LOCALIZED_ROUTE_COPY = listOf(
         "Cancel editing" to "取消編輯", "Import" to "匯入", "Scan a QR code" to "掃描 QR 碼",
         "Import from Photo" to "從照片匯入", "Enter a code" to "輸入代碼", "Enter a setup code" to "輸入設定代碼",
         "Setup code" to "設定代碼", "Continue" to "繼續", "Settings" to "設定",
-        "Your connection" to "你的連線", "Account & Backup" to "帳號與備份", "Not signed in" to "尚未登入",
-        "Ready after sign-in" to "登入後即可使用", "Enable backup" to "啟用備份", "Security" to "安全性",
+        "Your connection" to "你的連線", "Local Backup" to "本機備份",
+        "Local encrypted backup" to "加密的本機備份",
+        "Export encrypted backup" to "匯出加密備份",
+        "Import encrypted backup" to "匯入加密備份",
+        "Security" to "安全性",
         "Authentication method" to "驗證方法", "Passcode" to "密碼", "Get Lava Plus today" to "今天就升級 Lava Plus",
         "Choose a plan" to "選擇方案", "Google Play Terms" to "Google Play 條款",
         "Filter name" to "篩選器名稱", "Back" to "返回",

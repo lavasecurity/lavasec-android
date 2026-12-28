@@ -19,6 +19,7 @@ import com.lavasec.app.presentation.R
  * the only authority that may pair a reconnect remedy with slowness (it does —
  * `ProtectionHealthPolicy` escalates DNS_SLOW with a RECONNECT action), and the
  * copy states the two remedies without claiming either one repairs the resolver.
+ * Guard itself does not offer Reconnect for slowness (iOS #985).
  */
 enum class ResolverHealthUi {
     HEALTHY,

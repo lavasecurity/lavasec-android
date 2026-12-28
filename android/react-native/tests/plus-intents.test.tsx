@@ -202,49 +202,18 @@ test('removing the source screen retires its pending action so it never resumes'
   expect(resume).not.toHaveBeenCalled();
 });
 
-test('a signed-in device can restore an existing backup while local backup is off',async()=>{
-  const live={account:{signedIn:true,busy:false},backup:{busy:false,automatic:false,
-    enablement:{value:false,state:'off',canEnable:true,canRestore:true,canBackUp:false}}} as unknown as AppSnapshot;
+test('legacy signed-in snapshots cannot re-enable cloud backup or sign-in',async()=>{
   const app={command:jest.fn().mockResolvedValue(null)} as unknown as AppStore;
-  const view=render(<Provider live={live} app={app}><AccountScreen/></Provider>);
-  expect(screen.getByRole('button',{name:localized('Restore Backup')})).toBeEnabled();
-  expect(screen.queryByText(localized('Back Up Now'))).toBeNull();
-  await act(async()=>fireEvent.press(screen.getByRole('button',{name:localized('Restore Backup')})));
-  expect(app.command).toHaveBeenCalledWith({type:'native.flow',flow:'backupRestore'});
-  view.rerender(<Provider live={{...live,backup:{...live.backup,enablement:{...live.backup.enablement!,canRestore:false}}}} app={app}><AccountScreen/></Provider>);
-  expect(screen.queryByText(localized('Restore Backup'))).toBeNull();
-  view.rerender(<Provider live={{...live,account:{...live.account,signedIn:false}}} app={app}><AccountScreen/></Provider>);
-  expect(screen.queryByText(localized('Restore Backup'))).toBeNull();
+  for(const signedIn of [true,false]){
+    const live={account:{signedIn,busy:false},backup:{busy:false,automatic:true,enablement:{value:true,canRestore:true}}} as unknown as AppSnapshot;
+    const view=render(<Provider live={live} app={app}><AccountScreen/></Provider>);
+    expect(screen.queryByText(localized('Automatic Backup'))).toBeNull();
+    expect(screen.queryByText(localized('Sign in with Google'))).toBeNull();
+    await act(async()=>fireEvent.press(screen.getByText(localized('Import encrypted backup'))));
+    expect(app.command).toHaveBeenCalledWith({type:'backup.import'});
+    view.unmount();
+  }
 });
-
-test('account status is its own surface and follows sign-in without duplicating feedback',()=>{
-  const message='Sign-in unavailable';
-  const live={account:{signedIn:false,status:'Not signed in',detail:message,message,appleTitle:'Sign in with Apple',googleTitle:'Sign in with Google',appleConnected:false,googleConnected:false,busy:false},backup:{configured:false,busy:false,automatic:false,title:'',summary:''}} as unknown as AppSnapshot;
-  const app={command:jest.fn().mockResolvedValue(null)} as unknown as AppStore;
-  const view=render(<Provider live={live} app={app}><AccountScreen/></Provider>);
-  const surfaces=()=>screen.UNSAFE_getAllByType(Section).find(node=>node.props.title==='Account')!.findAllByType(SettingsSurface);
-  expect(surfaces()).toHaveLength(2);
-  expect(surfaces()[0]!.findAllByType(SettingsStatus)).toHaveLength(0);
-  expect(surfaces()[0]!.findAllByType(ListRow)).toHaveLength(1);
-  expect(surfaces()[1]!.findAllByType(ListRow)).toHaveLength(2);
-  expect(surfaces()[0]!.props.tone).toBe('neutral');
-  expect(surfaces()[0]!.findByType(Symbol).props).toMatchObject({name:'person.crop.circle',tone:'primary'});
-  expect(screen.queryByText(message)).toBeNull();
-  expect(screen.getByText('Not signed in')).toBeOnTheScreen();
-
-  const title='Signed in with Apple';
-  view.rerender(<Provider live={{...live,account:{...live.account,signedIn:true,status:title,detail:'',message:title}} as AppSnapshot} app={app}><AccountScreen/></Provider>);
-  expect(surfaces()[0]!.props.tone).toBe('green');
-  expect(surfaces()[0]!.findByType(Symbol).props).toMatchObject({name:'checkmark.circle.fill',tone:'white'});
-  expect(screen.getAllByText('Signed in')).toHaveLength(1);
-  expect(screen.queryByText(message)).toBeNull();
-
-  view.rerender(<Provider live={live} app={app}><AccountScreen/></Provider>);
-  expect(surfaces()[0]!.props.tone).toBe('neutral');
-  expect(surfaces()[0]!.findByType(Symbol).props).toMatchObject({name:'person.crop.circle',tone:'primary'});
-  expect(screen.queryByText(message)).toBeNull();
-});
-
 
 // Final iOS 2.0.2 (#890): real owner changes retire purchase return work;
 // same-owner concealment keeps it registered without admitting covered actions.

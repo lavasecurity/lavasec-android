@@ -59,6 +59,21 @@ class FeedbackRedactorTest {
     }
 
     @Test
+    fun `a name with an underscore is redacted whole and a version is not`() {
+        for (name in listOf(
+            "my_shop.example.com", "my_shop.example", "_dmarc.example.com", "ends_.example",
+            "host.my_net", "_ldap._tcp", "host.ab-c_d", "host.1_a",
+        )) {
+            assertEquals("asked [domain] twice", FeedbackRedactor.redact("asked $name twice"))
+        }
+        assertEquals("https://[domain]/a", FeedbackRedactor.redact("https://my_shop.example.com/a"))
+        assertEquals("mail [email] or [email]", FeedbackRedactor.redact("mail jo@my_shop.example.com or jo@host.my_net"))
+        for (text in listOf("10.25", "2.3.1", "some_reason", "2.3.1-rc19")) {
+            assertEquals(text, FeedbackRedactor.redact(text))
+        }
+    }
+
+    @Test
     fun `any valid suffix is redacted without a tld allowlist`() {
         assertEquals(
             "contact [domain] for help",

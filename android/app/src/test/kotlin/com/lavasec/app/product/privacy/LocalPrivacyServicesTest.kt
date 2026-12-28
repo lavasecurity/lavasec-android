@@ -10,6 +10,7 @@ import com.lavasec.app.data.ActivityDatabase
 import com.lavasec.app.data.ActivityRepository
 import com.lavasec.app.data.ActivityRevisionBus
 import com.lavasec.app.data.CredentialActivityWriter
+import com.lavasec.app.product.activity.NetworkActivityExport
 import com.lavasec.app.foundation.dns.DnsDecisionEvent
 import com.lavasec.app.foundation.filter.FilterAction
 import com.lavasec.app.foundation.filter.FilterDecision
@@ -141,7 +142,10 @@ class LocalPrivacyServicesTest {
         val service = LocalActivityExportService(repository = repository, fence = CredentialPrivacyFence(),
             artifactStore = artifactStore, authorizer = PrivacyAuthorizer { PrivacyAuthorization.Authorized },
             nowMillis = now::toEpochMilli, zoneId = ZoneOffset.UTC, ioDispatcher = Dispatchers.Unconfined,
-            networkActivityExport = { reads++; "{\"version\":1,\"rows\":[]}".toByteArray() })
+            networkActivityExport = {
+                reads++
+                NetworkActivityExport { it.write("{\"version\":1,\"rows\":[]}".toByteArray()) }
+            })
         service.export(LocalActivityExportOptions())
         assertEquals(0, reads)
         val result = service.export(LocalActivityExportOptions(countsAndUptime = false, domainHistory = false,

@@ -2507,7 +2507,7 @@ class ProductActivityStateMachineTest {
         }
 
     @Test
-    fun `network paging publishes exactly ten stable pages and exhausts at 300 rows`() = runTest {
+    fun `network paging publishes every stable page and exhausts at the last row`() = runTest {
         val cut = StableReadCut(maxRowId = 300L, capturedAtMillis = 2_000L)
         val port = FakeActivityPort().apply {
             networkLoader = { request ->
@@ -2543,7 +2543,7 @@ class ProductActivityStateMachineTest {
     }
 
     @Test
-    fun `network page that would publish row 301 is rejected atomically`() = runTest {
+    fun `network page that would publish a row past the ceiling is rejected atomically`() = runTest {
         val cut = StableReadCut(maxRowId = 330L, capturedAtMillis = 2_000L)
         val port = FakeActivityPort().apply {
             networkLoader = { request ->
@@ -2562,7 +2562,7 @@ class ProductActivityStateMachineTest {
                 )
             }
         }
-        val machine = ProductActivityStateMachine(port, TODAY)
+        val machine = ProductActivityStateMachine(port, TODAY, maximumNetworkRows = 300)
         machine.synchronizeRevisions()
         repeat(9) {
             assertEquals(

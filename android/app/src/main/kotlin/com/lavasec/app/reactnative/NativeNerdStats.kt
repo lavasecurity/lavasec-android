@@ -37,7 +37,7 @@ internal fun nerdStatsResult(
         row("data-path", "Data path", if (sample.chained) "Chained (VPN)" else if (sample.connected) "DNS-only" else "Not connected"),
     )))
     if (sample.chained) sections += StatsSection("chaining", "VPN chaining", listOf(
-        row("health", "Connectivity health", live.health.assessment.severity.name.lowercase().replace('_', ' ')),
+        row("health", "Connectivity health", live.assessment.severity.name.lowercase().replace('_', ' ')),
         row("dns-answered", "Chained DNS answered", count(stats.tiers[0]?.served ?: 0)),
         row("dns-unanswered", "Chained DNS unanswered", count(stats.tiers[0]?.failures ?: 0)),
         row("dns-outages", "Chained DNS outages", live.chainedDiagnostics?.dnsOutages ?: "Not sampled yet"),

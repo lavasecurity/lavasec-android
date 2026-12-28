@@ -278,9 +278,20 @@ data class NetworkActivityEntry(
     }
 }
 
+/** The rows after one event, and the row that event changed; null when it was outside retention. */
+data class NetworkActivityRecording(
+    val entries: List<NetworkActivityEntry>,
+    val changed: NetworkActivityEntry?,
+)
+
 /** Pure value policy; collection, persistence, paging, clear/export, and presentation live later. */
 object NetworkActivityContract {
-    const val MAX_ROWS = 300
+    /**
+     * A ceiling on the rows held in memory, not the retention rule: rows are kept for
+     * [RETENTION_MILLIS]. Same value as iOS `NetworkActivityLog.defaultMaximumEntryCount`. A cap of
+     * 300 cut a roaming phone's log off within a day (iOS #991).
+     */
+    const val MAX_ROWS = 50_000
     const val ROLL_UP_WINDOW_MILLIS = 120_000L
     const val RETENTION_MILLIS = 7L * 24L * 60L * 60L * 1_000L
     const val FUTURE_TIMESTAMP_TOLERANCE_MILLIS = 5L * 60L * 1_000L
@@ -314,9 +325,16 @@ object NetworkActivityContract {
         entries: Iterable<NetworkActivityEntry>,
         incoming: NetworkActivityEntry,
         nowEpochMillis: Long,
-    ): List<NetworkActivityEntry> {
+    ): List<NetworkActivityEntry> = recording(entries, incoming, nowEpochMillis).entries
+
+    /** Records [incoming] and names the one row it created or rolled up into. */
+    fun recording(
+        entries: Iterable<NetworkActivityEntry>,
+        incoming: NetworkActivityEntry,
+        nowEpochMillis: Long,
+    ): NetworkActivityRecording {
         val retained = normalize(entries, nowEpochMillis).toMutableList()
-        if (!isRetainable(incoming, nowEpochMillis)) return retained
+        if (!isRetainable(incoming, nowEpochMillis)) return NetworkActivityRecording(retained, null)
         require(retained.none { it.id == incoming.id }) {
             "Network Activity row identities must be unique"
         }
@@ -332,10 +350,14 @@ object NetworkActivityContract {
                 incoming.latestOccurrenceEpochMillis <=
                 saturatingAdd(existing.firstOccurrenceEpochMillis, RETENTION_MILLIS)
         }
-        if (matchingIndex < 0) return normalize(retained + incoming, nowEpochMillis)
+        if (matchingIndex < 0) {
+            val kept = normalize(retained + incoming, nowEpochMillis)
+            // A full log drops the new row at once when the clock stepped back behind every kept row.
+            return NetworkActivityRecording(kept, incoming.takeIf { it in kept })
+        }
 
         val existing = retained[matchingIndex]
-        retained[matchingIndex] = existing.copy(
+        val rolledUp = existing.copy(
             latestOccurrenceEpochMillis = maxOf(
                 existing.latestOccurrenceEpochMillis,
                 incoming.latestOccurrenceEpochMillis,
@@ -349,7 +371,8 @@ object NetworkActivityContract {
                 existing.occurrenceCount.toLong() + incoming.occurrenceCount.toLong(),
             ).toInt(),
         )
-        return normalize(retained, nowEpochMillis)
+        retained[matchingIndex] = rolledUp
+        return NetworkActivityRecording(normalize(retained, nowEpochMillis), rolledUp)
     }
 
     private fun isWithinRollingWindow(left: Long, right: Long): Boolean =

@@ -1,8 +1,8 @@
 {
-  "canonicalSha256": "fdd5ea879f372b49342b86bbb53f116305d087a88046f055bf2c33df6fc015eb",
+  "canonicalSha256": "b2c88dcc8e2c90004b833cbefe1ed1affaf1a330fa07fc856f6fdd27a3087394",
   "source": {
     "repository": "lavasecurity/lavasec-ios-internal",
-    "commit": "e10aa3c0101cc99511ad667029a32a0bcdc998cf",
+    "commit": "d1fc09022ce036ce130642371abf7bab8ee81552",
     "path": "design/lava-design-tokens.json"
   },
   "contractLeafMappings": {
@@ -384,6 +384,26 @@
       "sourceValue": 18,
       "status": "resolved",
       "android": "LavaSpacing.xl"
+    },
+    "spacing.infoPanelHorizontalInset": {
+      "sourceValue": 16,
+      "status": "resolved",
+      "android": "LavaSpacing.infoPanelHorizontalInset"
+    },
+    "spacing.infoPanelVerticalInset": {
+      "sourceValue": 12,
+      "status": "resolved",
+      "android": "LavaSpacing.infoPanelVerticalInset"
+    },
+    "spacing.explanationToLink": {
+      "sourceValue": 8,
+      "status": "resolved",
+      "android": "LavaSpacing.explanationToLink"
+    },
+    "spacing.quietLinkInteractionInset": {
+      "sourceValue": 12,
+      "status": "resolved",
+      "android": "LavaSpacing.quietLinkInteractionInset"
     },
     "spacing.screenHorizontal": {
       "sourceValue": 18,

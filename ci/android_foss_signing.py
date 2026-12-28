@@ -72,16 +72,22 @@ def verify(apk, signed, tag, certificate, source):
             "unsignedSha256": build.digest(apk), "sha256": build.digest(signed), "file": signed.name}
 
 
+def reviewed_pins(tag):
+    path = "android/foss-qa-signing.json" if "-rc" in tag else "android-foss-signing.json"
+    pins = json.loads((Path("release") / path).read_text())
+    if any(not re.fullmatch("[a-f0-9]{64}", pins[k] or "") for k in ("certificateSha256", "storeSha256")):
+        raise ValueError(f"release/{path} has no reviewed FOSS signing identity")
+    return pins
+
+
 def require_identity(tag, certificate, store):
     channel = "internal" if "-rc" in tag else "external"
     if os.environ.get("GITHUB_REPOSITORY") != derive_release(channel)["repository"]:
         raise ValueError("signing channel differs from repository")
     ref = os.environ.get("GITHUB_REF", "")
     if ref.startswith("refs/tags/"):
-        path = "android/foss-qa-signing.json" if channel == "internal" else "android-foss-signing.json"
-        pins = json.loads((Path("release") / path).read_text())
-        if (ref != "refs/tags/" + tag or not re.fullmatch("[a-f0-9]{64}", certificate)
-                or pins["certificateSha256"] != certificate
+        pins = reviewed_pins(tag)
+        if (ref != "refs/tags/" + tag or pins["certificateSha256"] != certificate
                 or pins["storeSha256"] != hashlib.sha256(store).hexdigest()):
             raise ValueError("FOSS signing identity differs from reviewed policy")
     elif not (ref.startswith("refs/pull/") or ref == "refs/heads/main"):

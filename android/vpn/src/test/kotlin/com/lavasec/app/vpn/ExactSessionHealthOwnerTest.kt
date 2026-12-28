@@ -760,6 +760,50 @@ class ExactSessionHealthOwnerTest {
         }
     }
 
+    @Test
+    fun `HTTP service errors cannot trigger or mask a primary probe reconnect`() {
+        for (probeReason in listOf(ResolverFailureReason.TIMEOUT, ResolverFailureReason.HTTP_STATUS)) {
+            val reconnects = mutableListOf<Long>()
+            val owner = ExactSessionHealthOwner(11, { 1_000L }, {}, reconnects::add)
+            val installed = identity(11, 1)
+            val epoch = epoch(installed)
+            owner.installEngine(installed, epoch)
+            val query = DnsResolverSmokeProbe.query(0, 9)
+            repeat(3) { step ->
+                val id = step.toLong() * 2 + 1
+                owner.recordSmokeProbe(epoch, step.toLong(), id, query, ResolverResult.Failure(probeReason))
+                owner.recordResolverQuery(1, ResolverQueryHealthEvidence.primaryFailed(id + 1, ResolverFailureReason.HTTP_STATUS))
+            }
+            assertEquals(probeReason, owner.current().lastSmokeFailureReason)
+            assertEquals(3, owner.current().smokeProbeFailureCount)
+            assertEquals(if (probeReason == ResolverFailureReason.TIMEOUT) listOf(1L) else emptyList<Long>(), reconnects)
+        }
+    }
+
+    @Test
+    fun `HTTP probe backoff does not spend transport reconnect evidence`() {
+        val reconnects = mutableListOf<Long>()
+        val owner = ExactSessionHealthOwner(11, { 1_000L }, {}, reconnects::add)
+        val installed = identity(11, 1)
+        val epoch = epoch(installed)
+        owner.installEngine(installed, epoch)
+        val query = DnsResolverSmokeProbe.query(0, 9)
+        listOf(ResolverFailureReason.HTTP_STATUS, ResolverFailureReason.HTTP_STATUS,
+            ResolverFailureReason.TIMEOUT).forEachIndexed { i, reason ->
+            owner.recordSmokeProbe(epoch, i.toLong(), i + 1L, query, ResolverResult.Failure(reason))
+        }
+        assertEquals(3, owner.current().smokeProbeFailureCount)
+        assertEquals(1, owner.current().actionableSmokeFailures)
+        assertTrue(reconnects.isEmpty())
+        owner.recordSmokeProbe(epoch, 3, 4, query, ResolverResult.Failure(ResolverFailureReason.TIMEOUT))
+        owner.recordSmokeProbe(epoch, 4, 5, query, ResolverResult.Failure(ResolverFailureReason.HTTP_STATUS))
+        assertEquals(2, owner.current().actionableSmokeFailures)
+        assertTrue(reconnects.isEmpty())
+        owner.recordSmokeProbe(epoch, 5, 6, query, ResolverResult.Failure(ResolverFailureReason.TIMEOUT))
+        assertEquals(3, owner.current().actionableSmokeFailures)
+        assertEquals(listOf(1L), reconnects)
+    }
+
     private fun seedSmokeOutage(
         owner: ExactSessionHealthOwner,
         epoch: EngineEpoch,

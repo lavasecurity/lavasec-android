@@ -143,6 +143,7 @@ internal class TestRuntimeDnsProxy(
     private val executor: suspend (ProxyPlan.Forward) -> ProxyResult,
     private val overloadRejector: (ProxyPlan.Forward) -> ProxyResult,
 ) : DnsProxy {
+    val planningDeadlines = Collections.synchronizedList(mutableListOf<Long?>())
     val plannedPackets = Collections.synchronizedList(mutableListOf<ByteArray>())
     val plannedEngineGenerations = Collections.synchronizedList(mutableListOf<Long>())
     val executedIds = Collections.synchronizedList(mutableListOf<Long>())
@@ -151,7 +152,8 @@ internal class TestRuntimeDnsProxy(
     var onExecute: ((ProxyPlan.Forward) -> Unit)? = null
     var onRejectOverloaded: ((ProxyPlan.Forward) -> Unit)? = null
 
-    override fun plan(packet: ByteArray, engine: ReadyDnsEngine): ProxyPlan {
+    override fun plan(packet: ByteArray, engine: ReadyDnsEngine, deadlineNanos: Long?): ProxyPlan {
+        planningDeadlines.add(deadlineNanos)
         plannedPackets += packet.copyOf()
         plannedEngineGenerations += engine.epoch.engineGeneration
         onPlan?.invoke(packet, engine)

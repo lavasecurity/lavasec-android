@@ -33,12 +33,14 @@ the DNS resolver you choose over an encrypted connection.
 
 ## Two editions
 
-- **Play edition** — free core protection, with optional Plus features, accounts
-  and cloud backup.
-- **FOSS edition** — all local features available, with encrypted file backups
-  and no accounts or cloud backup.
+- **FOSS edition (default)** — all local features available, with encrypted file
+  backups and no accounts, purchases or Google services.
+- **Play edition** — a special build for Google Play, with free core protection
+  and optional paid Plus features.
 
-Both editions come from this repository. See
+Both editions come from this repository. Each stable tag publishes the signed FOSS
+APK on GitHub. One APK covers Android 9 and later, so there is no separate download
+for each Android version. See
 [editions and distribution](docs/android-distribution.md) for more detail.
 
 ## Get involved
@@ -67,9 +69,11 @@ export ANDROID_SDK_ROOT=/path/to/Android/sdk
 bash scripts/prepare-wireguard-core-android.sh
 cd android
 ./gradlew --no-daemon testDebugUnitTest lintDebug \
-  :app:assemblePlayDebug :app:assembleFossDebug \
-  :app:bundlePlayRelease :app:assembleFossRelease
+  :app:assembleFossDebug :app:assembleFossRelease
 ```
+
+This builds the default FOSS edition. For the Play edition, use
+`:app:assemblePlayDebug` and `:app:bundlePlayRelease` instead.
 
 The Gradle `bundleReactNativeJs` task installs dependencies pinned by
 `package-lock.json` and bundles the committed shared UI. No private checkout or
@@ -77,7 +81,7 @@ prebuilt JS/native output is needed. Release artifacts
 above are unsigned. Never use the public debug key for a release. See
 [candidate qualification](docs/android-release-ci.md) for release build checks.
 
-Package IDs are `com.lavasec.app` (Play) and `com.lavasec.app.foss` (FOSS).
+Package IDs are `com.lavasec.app.foss` (FOSS) and `com.lavasec.app` (Play).
 Both editions read their marketing version from
 `release/android-version.properties`; release tags supply the version code.
 Public source snapshots include a [promotion manifest](release/promotion-manifest.json)

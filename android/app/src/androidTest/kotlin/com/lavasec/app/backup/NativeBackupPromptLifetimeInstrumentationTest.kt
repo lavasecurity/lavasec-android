@@ -43,7 +43,7 @@ import org.junit.runner.RunWith
 /**
  * Installed native-port lifetime evidence with real LavaReactActivity windows. The controlled
  * request uses the production prompt and NativeCommandAdmission, without a signed-in account or
- * replacement product facts. It is separate from the legitimately refused signed-out backup flow.
+ * replacement product facts. The bridge must still reject the retired cloud flows.
  * API28 proves native field presence, request cancellation and lane/context reuse through AX;
  * direct retained View clearing is inspected only with the public API29+ WindowInspector.
  */
@@ -70,13 +70,12 @@ class NativeBackupPromptLifetimeInstrumentationTest {
             assertEquals("Never replace an existing credential", PasscodeCredentialState.Absent, verifier.credentialState())
             assertFalse(originalSecurity.enabled)
             assertTrue(originalSecurity.protectedSurfaces.isEmpty())
-            assertFalse(journey.snapshot().getJSONObject("account").getBoolean("signedIn"))
+            journey.assertLocalBackupOnly()
             assertFalse(journey.snapshot().getJSONObject("plus").getBoolean("enabled"))
             val flow = if (setup) "backupSetup" else "backupRestore"
             val refused = journey.command("native.flow", JSONObject().put("flow", flow))
             assertEquals("rejected", refused.getString("status"))
-            assertEquals(if (setup) "backup-setup-sign-in-required" else "backup-restore-sign-in-required",
-                refused.getString("reason"))
+            assertEquals("edition-unavailable", refused.getString("reason"))
 
             val originalActivity = journey.requireActivity()
             val reactContext = checkNotNull(journey.application.reactHost.currentReactContext)
@@ -90,7 +89,7 @@ class NativeBackupPromptLifetimeInstrumentationTest {
             requireOriginalAuthority()
             assertTrue(reactContext.currentActivity === originalActivity)
             // This retained test-owned scope/admission is a native-port fixture. It does not
-            // replace the real module, call its private members or bypass a backup account gate.
+            // replace the real module, call its private members or enable a retired cloud flow.
             val retainedScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
             val admission = NativeCommandAdmission()
             val terminal = AtomicReference<PortTerminal?>()
@@ -206,7 +205,7 @@ class NativeBackupPromptLifetimeInstrumentationTest {
                 assertNotNull("The unchanged real retained module also accepts one genuine next query", share.optJSONObject("card"))
                 assertEquals(library, product.currentFilterLibrary())
                 journey.assertNoFallback()
-                println("LAVA_UI_BACKUP_PROMPT_LIFETIME port=${if (setup) "setup" else "recovery"} host=destroyed request=cancelled context=retained successor=real-native-cancel signedOutBridge=refused directViewClearing=${if (Build.VERSION.SDK_INT >= 29) "public-inspected" else "unavailable-api28"} arrayClearing=device-unobserved")
+                println("LAVA_UI_BACKUP_PROMPT_LIFETIME port=${if (setup) "setup" else "recovery"} host=destroyed request=cancelled context=retained successor=real-native-cancel cloudBridge=refused directViewClearing=${if (Build.VERSION.SDK_INT >= 29) "public-inspected" else "unavailable-api28"} arrayClearing=device-unobserved")
             } catch (failure: Throwable) {
                 primaryFailure = failure
                 throw failure

@@ -1,0 +1,192 @@
+{
+  "$contract": "lava-recovery-decide-scenarios",
+  "version": "1.0.0",
+  "topic": "chained-session",
+  "scenarios": [
+    {
+      "id": "chained-session.revalidating-verifies-tunnel-dns",
+      "why": "The driver is confirming the session after a wake or rebind. Only a tunnel answer ends it.",
+      "evidence": {"isChained": true, "runtimeCondition": "revalidating"},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierZero", "kind": "upstream", "over": {"session": 1, "transport": 1, "epoch": 1}}
+      ],
+      "expect": {"step": "verifyTunnelDNS", "owner": "lava", "severity": "recovering", "service": "served-tierZero", "resolverKind": "upstream", "action": "turnOff"}
+    },
+    {
+      "id": "chained-session.recovering-belongs-to-driver",
+      "why": "The driver owns this repair, so the tree only waits for its verdict.",
+      "evidence": {"isChained": true, "runtimeCondition": "recovering"},
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "verifyTunnel", "owner": "lava", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff"}
+    },
+    {
+      "id": "chained-session.suspended-belongs-to-driver",
+      "why": "The driver owns this repair, so the tree only waits for its verdict.",
+      "evidence": {"isChained": true, "runtimeCondition": "suspended"},
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "verifyTunnel", "owner": "lava", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff"}
+    },
+    {
+      "id": "chained-session.driver-condition-ignored-without-chain",
+      "why": "A driver condition left over in DNS-only mode does not hide working DNS.",
+      "evidence": {"runtimeCondition": "recovering"},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "device"}
+      ],
+      "expect": {"step": "none", "severity": "healthy", "service": "served-tierOne", "resolverKind": "device", "action": "turnOff"}
+    },
+    {
+      "id": "chained-session.no-answer-yet",
+      "why": "A new session has no answer yet, so it checks the tunnel's DNS.",
+      "evidence": {"isChained": true},
+      "expect": {"step": "verifyTunnelDNS", "owner": "lava", "severity": "recovering", "service": "checking", "action": "turnOff"}
+    },
+    {
+      "id": "chained-session.served-by-tunnel",
+      "why": "An answer over the current session and transport is service.",
+      "evidence": {"isChained": true},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierZero", "kind": "upstream", "over": {"session": 1, "transport": 1, "epoch": 1}}
+      ],
+      "expect": {"step": "none", "severity": "healthy", "service": "served-tierZero", "resolverKind": "upstream", "action": "turnOff"}
+    },
+    {
+      "id": "chained-session.verified-by-tunnel",
+      "why": "A check that got an answer is proof too.",
+      "evidence": {"isChained": true},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "verified", "tier": "tierZero", "kind": "upstream", "over": {"session": 1, "transport": 1, "epoch": 1}}
+      ],
+      "expect": {"step": "none", "severity": "healthy", "service": "verified-tierZero", "resolverKind": "upstream", "action": "turnOff"}
+    },
+    {
+      "id": "chained-session.answer-from-old-session",
+      "why": "An answer that arrived over an earlier session proves nothing about this one.",
+      "evidence": {"isChained": true, "tunnel": {"session": 2}},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierZero", "kind": "upstream", "over": {"session": 1, "transport": 1, "epoch": 1}}
+      ],
+      "expect": {"step": "verifyTunnelDNS", "owner": "lava", "severity": "recovering", "service": "checking", "action": "turnOff"}
+    },
+    {
+      "id": "chained-session.answer-from-old-transport",
+      "why": "An answer that arrived over an earlier transport proves nothing about this one.",
+      "evidence": {"isChained": true, "tunnel": {"transport": 2}},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierZero", "kind": "upstream", "over": {"session": 1, "transport": 1, "epoch": 1}}
+      ],
+      "expect": {"step": "verifyTunnelDNS", "owner": "lava", "severity": "recovering", "service": "checking", "action": "turnOff"}
+    },
+    {
+      "id": "chained-session.answer-from-old-epoch",
+      "why": "An answer that arrived over an earlier epoch proves nothing about this one.",
+      "evidence": {"isChained": true, "tunnel": {"epoch": 2}},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierZero", "kind": "upstream", "over": {"session": 1, "transport": 1, "epoch": 1}}
+      ],
+      "expect": {"step": "verifyTunnelDNS", "owner": "lava", "severity": "recovering", "service": "checking", "action": "turnOff"}
+    },
+    {
+      "id": "chained-session.answer-from-old-provider",
+      "why": "A replaced provider starts without proof, even if its counters match.",
+      "evidence": {"isChained": true, "tunnel": {"provider": "replacement"}},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierZero", "kind": "upstream", "over": {"session": 1, "transport": 1, "epoch": 1}}
+      ],
+      "expect": {"step": "verifyTunnelDNS", "owner": "lava", "severity": "recovering", "service": "checking", "action": "turnOff"}
+    },
+    {
+      "id": "chained-session.answer-without-identity",
+      "why": "A tunnel answer that cannot say which session carried it proves nothing.",
+      "evidence": {"isChained": true},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierZero", "kind": "upstream"}
+      ],
+      "expect": {"step": "verifyTunnelDNS", "owner": "lava", "severity": "recovering", "service": "checking", "action": "turnOff"}
+    },
+    {
+      "id": "chained-session.stale-doubt-never-restarts",
+      "why": "A doubt raised on the old tunnel must not restart before the new tunnel has its own check.",
+      "evidence": {"isChained": true, "tunnel": {"transport": 2}},
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -600, "change": "answered", "answer": "served", "tier": "tierZero", "kind": "upstream", "over": {"session": 1, "transport": 1, "epoch": 1}},
+        {"at": -600, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "verifyTunnelDNS", "owner": "lava", "severity": "recovering", "service": "checking", "action": "turnOff"}
+    },
+    {
+      "id": "chained-session.tunnel-answer-in-dns-only-mode",
+      "why": "A tunnel answer is worthless once the chain is gone.",
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierZero", "kind": "upstream", "over": {"session": 1, "transport": 1, "epoch": 1}}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "checking", "action": "turnOff"}
+    },
+    {
+      "id": "chained-session.physical-failures-do-not-diagnose-chain",
+      "why": "Failures of the physical resolver say nothing about a chained session that is answering.",
+      "evidence": {"isChained": true, "health": {"lastFailureReason": "receive-failed", "consecutiveUpstreamFailureCount": 3, "lastUpstreamFailureAt": 0}},
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierZero", "kind": "upstream", "over": {"session": 1, "transport": 1, "epoch": 1}}
+      ],
+      "expect": {"step": "none", "severity": "healthy", "service": "served-tierZero", "resolverKind": "upstream", "action": "turnOff"}
+    },
+    {
+      "id": "chained-session.slow-physical-dns-not-shown-while-chained",
+      "why": "Slow physical DNS is not the status of a chained session.",
+      "evidence": {"isChained": true, "health": {"consecutiveSlowResponseCount": 3, "lastResponseMilliseconds": 2500, "lastSlowResponseAt": -1, "lastUpstreamSuccessAt": -1}},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierZero", "kind": "upstream", "over": {"session": 1, "transport": 1, "epoch": 1}}
+      ],
+      "expect": {"step": "none", "severity": "healthy", "service": "served-tierZero", "resolverKind": "upstream", "action": "turnOff"}
+    },
+    {
+      "id": "chained-session.backup-serves-chain",
+      "why": "A backup tier carries DNS while the chain stays up.",
+      "evidence": {"isChained": true},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierTwo", "kind": "fixed"}
+      ],
+      "expect": {"step": "none", "severity": "encrypted-fallback", "service": "served-tierTwo", "resolverKind": "fixed", "action": "turnOff"}
+    },
+    {
+      "id": "chained-session.unidentified-tunnel-answer-in-dns-only-mode",
+      "why": "A tunnel answer with no identity is no better once the chain is gone.",
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierZero", "kind": "upstream"}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "checking", "action": "turnOff"}
+    },
+    {
+      "id": "chained-session.loss-after-an-expired-doubt",
+      "why": "A lookup that goes unserved after the doubt ran out is lost service, whichever tunnel gave the old answer.",
+      "evidence": {"isChained": true, "tunnel": {"transport": 2}},
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierZero", "kind": "upstream", "over": {"session": 1, "transport": 1, "epoch": 1}},
+        {"at": -20, "change": "pathRepeated"},
+        {"at": -1, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "verifyTunnelDNS", "owner": "lava", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff"}
+    },
+    {
+      "id": "chained-session.reported-normal",
+      "why": "The driver says its session is usable. This reads the same as a driver that has not reported.",
+      "evidence": {"isChained": true, "runtimeCondition": "normal"},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierZero", "kind": "upstream", "over": {"session": 1, "transport": 1, "epoch": 1}}
+      ],
+      "expect": {"step": "none", "severity": "healthy", "service": "served-tierZero", "resolverKind": "upstream", "action": "turnOff"}
+    }
+  ]
+}

@@ -558,7 +558,6 @@
     <string name="network_activity_stays_local">이 기기에만 보관돼요</string>
     <string name="network_activity_privacy_detail">이 기기의 연결·보호 이벤트를 담은 로컬 기록이에요. 버그 신고에 첨부할 때만 전송돼요.</string>
     <string name="network_activity_retention">이 기기에 7일간 보관돼요.</string>
-    <string name="network_activity_retention_count">최대 %1$s개 항목이 보관돼요.</string>
     <string name="network_activity_empty">아직 네트워크 활동이 없어요</string>
     <string name="network_activity_disabled_detail">저장된 네트워크 활동 항목이 지워지고, 새 네트워크 활동 항목은 저장되지 않습니다.</string>
     <string name="network_activity_clear_title">로컬 네트워크 활동을 지울까요?</string>

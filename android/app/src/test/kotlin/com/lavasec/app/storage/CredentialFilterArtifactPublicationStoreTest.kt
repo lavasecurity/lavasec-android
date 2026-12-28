@@ -555,6 +555,26 @@ class CredentialFilterArtifactPublicationStoreTest {
     }
 
     @Test
+    fun `reopened filter store rejects startup work captured before a committed switch`() = runStore { root, authority ->
+        val initial = compile(root, generation = 1)
+        val switched = compile(root, generation = 2)
+        val stale = compile(root, generation = 3)
+        try {
+            val writer = store(root, authority)
+            publish(writer, initial, expectedCurrentSha256 = null)
+            publish(writer, switched, expectedCurrentSha256 = initial.sha256)
+            val restarted = store(root, authority)
+            assertTrue(restarted.publish(stale, expectedCurrentSha256 = initial.sha256)
+                is CredentialFilterArtifactPublicationResult.Superseded)
+            restarted.readAvailable(expectation(switched), maxRules = 0).close()
+        } finally {
+            stale.close()
+            switched.close()
+            initial.close()
+        }
+    }
+
+    @Test
     fun `stale expected current cannot replace a live pointer`() = runStore { root, authority ->
         val initial = compile(root, generation = 1)
         val candidate = compile(root, generation = 2)

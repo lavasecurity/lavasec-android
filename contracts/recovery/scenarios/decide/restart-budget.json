@@ -1,0 +1,149 @@
+{
+  "$contract": "lava-recovery-decide-scenarios",
+  "version": "1.0.0",
+  "topic": "restart-budget",
+  "scenarios": [
+    {
+      "id": "restart-budget.first-attempt",
+      "why": "No restart in the window, so one is allowed now.",
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "restart-deviceDNSRecapture", "owner": "lava", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff", "budget": {"remaining": 3}}
+    },
+    {
+      "id": "restart-budget.cooldown",
+      "why": "A restart thirty seconds ago holds the next one for sixty more.",
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true, "attempts": [-30]},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "cooldown", "owner": "lava", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff", "budget": {"remaining": 2, "retryAt": 60}}
+    },
+    {
+      "id": "restart-budget.cooldown-from-credited-restart",
+      "why": "A restart that worked is not counted, but still holds the next one.",
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true, "lastCommitted": -30},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "cooldown", "owner": "lava", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff", "budget": {"remaining": 3, "retryAt": 60}}
+    },
+    {
+      "id": "restart-budget.cooldown-boundary",
+      "why": "At ninety seconds the hold is over.",
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true, "attempts": [-90]},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "restart-deviceDNSRecapture", "owner": "lava", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff", "budget": {"remaining": 2}}
+    },
+    {
+      "id": "restart-budget.device-cap-spent",
+      "why": "Three restarts in ten minutes without proven recovery hand the repair to the user.",
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true, "attempts": [-1, -101, -201]},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "reconnect", "owner": "user", "severity": "needs-reconnect", "service": "uncovered-tierOne", "action": "reconnect", "budget": {"remaining": 0, "retryAt": 399}}
+    },
+    {
+      "id": "restart-budget.device-cap-two-used",
+      "why": "Two used attempts leave one.",
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true, "attempts": [-100, -200]},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "restart-deviceDNSRecapture", "owner": "lava", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff", "budget": {"remaining": 1}}
+    },
+    {
+      "id": "restart-budget.spent-outranks-cooldown",
+      "why": "A spent budget asks the user even while a cooldown is running.",
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true, "attempts": [-10, -110, -210]},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "reconnect", "owner": "user", "severity": "needs-reconnect", "service": "uncovered-tierOne", "action": "reconnect", "budget": {"remaining": 0, "retryAt": 390}}
+    },
+    {
+      "id": "restart-budget.window-boundary",
+      "why": "An attempt exactly ten minutes old no longer counts.",
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true, "attempts": [-90, -190, -600]},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "restart-deviceDNSRecapture", "owner": "lava", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff", "budget": {"remaining": 1}}
+    },
+    {
+      "id": "restart-budget.future-attempt-counts-as-now",
+      "why": "A clock that stepped back cannot erase the restart history.",
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true, "attempts": [60]},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "cooldown", "owner": "lava", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff", "budget": {"remaining": 2, "retryAt": 90}}
+    },
+    {
+      "id": "restart-budget.future-commit-counts-as-now",
+      "why": "The same holds for the last committed restart.",
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true, "lastCommitted": 60},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "cooldown", "owner": "lava", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff", "budget": {"remaining": 3, "retryAt": 90}}
+    },
+    {
+      "id": "restart-budget.unsorted-attempts",
+      "why": "The order in which attempts were stored does not matter.",
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true, "attempts": [-201, -1, -101]},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "reconnect", "owner": "user", "severity": "needs-reconnect", "service": "uncovered-tierOne", "action": "reconnect", "budget": {"remaining": 0, "retryAt": 399}}
+    },
+    {
+      "id": "restart-budget.wedge-cap-is-two",
+      "why": "The transport repair has a cap of two.",
+      "evidence": {"health": {"lastFailureReason": "receive-failed", "consecutiveUpstreamFailureCount": 3, "lastUpstreamFailureAt": -1}},
+      "inputs": {"repairPermitted": true, "relaunchGuaranteed": true, "attempts": [-100, -200]},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "reconnect", "owner": "user", "severity": "needs-reconnect", "service": "uncovered-none", "action": "reconnect", "budget": {"remaining": 0, "retryAt": 400}}
+    },
+    {
+      "id": "restart-budget.wedge-after-device-restarts",
+      "why": "The shared history can need more than one expiry before the lower cap allows a restart.",
+      "evidence": {"health": {"lastFailureReason": "receive-failed", "consecutiveUpstreamFailureCount": 3, "lastUpstreamFailureAt": -1}},
+      "inputs": {"repairPermitted": true, "relaunchGuaranteed": true, "attempts": [-10, -110, -210]},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "reconnect", "owner": "user", "severity": "needs-reconnect", "service": "uncovered-none", "action": "reconnect", "budget": {"remaining": 0, "retryAt": 490}}
+    },
+    {
+      "id": "restart-budget.no-relaunch-reports-remaining",
+      "why": "Without a guaranteed relaunch the user is asked and the budget is still reported.",
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": false, "attempts": [-100]},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "reconnect", "owner": "user", "severity": "needs-reconnect", "service": "uncovered-tierOne", "action": "reconnect", "budget": {"remaining": 2}}
+    }
+  ]
+}

@@ -23,11 +23,13 @@ keystore/VPN keys, diagnostic events and browsing/activity history. Other device
 settings and VPN key material are not migrated. Import preserves the destination
 device's current protection on/off intent.
 
-Choose a password or a generated recovery phrase when exporting. A password must
-meet the existing backup password policy and be confirmed. A generated phrase
-must be saved and typed back before proceeding. Each export is independent; the
-cloud backup's existing password, recovery phrase or account state is not reused.
-Losing the selected export secret makes that file unrecoverable.
+Each export requires a fresh recovery phrase. Save it separately and type it
+back before proceeding. On supported Play releases a passkey can also unlock
+the same file. Credential Manager must return the newly registered credential
+and a 32-byte PRF result in a separate assertion. An unsuccessful attempt
+never produces a file. Retry without a passkey if necessary. FOSS and builds
+without a qualified provider can open these files with the phrase. Legacy
+Android passwords remain import-only. Lava cannot reset the file secret.
 
 Separate Play and FOSS packages do not share app storage or purchases. To migrate,
 export in the source edition and import that file in the destination edition.
@@ -68,21 +70,17 @@ continue to apply when activation is attempted; the import never silently trims
 configuration or selects a replacement profile to manufacture success. Existing
 profile visibility and frozen-profile policies continue to govern retained profiles.
 
-## Format version 1
+## Android file format
 
-The uncompressed UTF-8 JSON document has exactly three top-level keys:
-
-- `format`: `lavasec-android-portable-backup`
-- `formatVersion`: integer `1`
-- `envelope`: the existing version 1 AES-256-GCM backup envelope
-
-The envelope contains exactly `schemaVersion`, `envelopeVersion`, `cipher`,
-`payloadCiphertext`, `ciphertextByteSize`, `createdAtEpochSeconds` and `keySlots`.
-Each slot contains exactly `kind`, `kdf`, `salt`, `iterations` and `wrappedKey`.
-Only `password` and `recoveryPhrase` slots with PBKDF2-HMAC-SHA256 are admitted;
-server-assisted, device/keychain and passkey slots are rejected. Exports currently
-contain one selected slot. Imports accept up to two distinct portable slots.
-Cryptographic operations use `BackupEnvelopeCrypto` without a new cipher or KDF.
+The uncompressed UTF-8 JSON document contains `format`
+(`lavasec-android-portable-backup`), `formatVersion` and `envelope`.
+The file and envelope versions must agree. Version 1 password and recovery
+files are still readable. New exports use version 2. AES-256-GCM authenticates
+the sorted JSON document with an empty `payloadCiphertext` field as additional
+data. This binds the original creation time, expected ciphertext size and all
+key slots to the payload. A PBKDF2-HMAC-SHA256 phrase slot is sufficient offline.
+The optional HKDF-SHA256 passkey slot stores the public credential ID and PRF
+salt. Device and server-assisted slots are refused. No PRF result is stored.
 The plaintext uses the existing `BackupPayloadJson` configuration schema and its
 supported version 1–3 migrations.
 
@@ -127,13 +125,12 @@ does not request broad storage access.
 
 `PortableBackupFileTest` covers password and recovery round trips independent of
 account/edition, wrong-secret and tamper refusal, malformed/oversized/deep/duplicate
-JSON, strict schema versions and rejection of server/device/passkey or excessive
+JSON, strict schema versions and rejection of server/device, passkey-only or excessive
 KDF slots. `NativePortableBackupPromptTest` covers native secret-field bounds,
 password confirmation/policy, screenshot prevention, autofill/state exclusion,
 dismissal, pause, foreground authorization revocation and cancellation cleanup.
 The restore review scrolls and preserves its summary while requesting DNS acknowledgement.
-Import-password validation asks only for the existing secret, independently of the
-new export password policy. `NativePortableBackupAuthorizationTest` checks that a
+Import-password validation asks only for the existing secret, independently of current export requirements. `NativePortableBackupAuthorizationTest` checks that a
 dismissed security prompt returns cancelled for each portable action without file
 or restore-owner access, while a denied prompt remains an unauthorized refusal.
 The Save for later choice is independent of the acknowledgment required for applying

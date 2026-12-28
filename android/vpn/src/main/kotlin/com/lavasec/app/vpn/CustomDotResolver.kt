@@ -124,7 +124,7 @@ private class CustomDotResolver(
                 if (addresses.isEmpty()) return@withContext ResolverResult.Failure(ResolverFailureReason.SOCKET_FAILED, local = true)
                 val connectDeadline = minOf(deadline, clock.nowNanos() + CONNECT_TIMEOUT_MILLIS * 1_000_000L)
                 var lastFailure: IOException? = null
-                for (address in addresses) {
+                for ((index, address) in addresses.withIndex()) {
                     currentCoroutineContext().ensureActive()
                     if (!isCurrentContext(request)) return@withContext ResolverResult.Failure(ResolverFailureReason.STALE_EPOCH)
                     val remaining = ((connectDeadline - clock.nowNanos()) / 1_000_000L).coerceAtMost(CONNECT_TIMEOUT_MILLIS.toLong()).toInt()
@@ -133,7 +133,9 @@ private class CustomDotResolver(
                     ownedSocket.set(candidate)
                     currentCoroutineContext().ensureActive()
                     try {
-                        candidate.connect(InetSocketAddress(address, endpoint.port), remaining)
+                        // A stalled first family must leave time for the next peer within this deadline.
+                        val attemptMillis = (remaining / (addresses.size - index)).coerceAtLeast(1)
+                        candidate.connect(InetSocketAddress(address, endpoint.port), attemptMillis)
                         socket = candidate
                         lastFailure = null
                         break

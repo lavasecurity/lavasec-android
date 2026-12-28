@@ -30,6 +30,14 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class DnsProxyPlanningTest {
     @Test
+    fun `successor proxy retains the original absolute deadline in the resolver request`() {
+        val harness = DnsProxyHarness()
+        val engine = harness.engine()
+        val plan = harness.proxy.plan(testDnsPacket(), engine, deadlineNanos = 123_456L) as ProxyPlan.Forward
+        assertEquals(123_456L, plan.request.wholeQueryDeadlineNanos)
+    }
+
+    @Test
     fun `invalid non UDP non DNS fragmented and non synthetic packets drop lazily`() {
         val harness = DnsProxyHarness()
         val engine = harness.engine()
@@ -119,6 +127,28 @@ class DnsProxyPlanningTest {
                 assertNull(publication.resolverQueryEvidence)
                 assertPlanningDependenciesUntouched(harness, engine, expectedFenceCalls = 1)
             }
+        }
+    }
+
+    @Test
+    fun `resolver discovery is answered locally before pause policy and forwarding`() {
+        for (rawType in listOf(1, 28, 64)) {
+            val harness = DnsProxyHarness()
+            harness.policySource.failure = IllegalStateException("discovery read policy")
+            val engine = harness.engine()
+
+            val publication = harness.publish(
+                harness.proxy.plan(testDnsPacket(testDnsQuery("_dns.resolver.arpa", rawType = rawType)), engine),
+            )
+            val response = publication.dnsPayload()
+
+            assertEquals(0, response.readUInt16(2) and 0x000f)
+            assertEquals("no server is offered", 0, response.readUInt16(6))
+            assertEquals(1, response.readUInt16(8))
+            assertNull(publication.activity)
+            assertTrue(publication.healthEvents.isEmpty())
+            assertNull(publication.resolverQueryEvidence)
+            assertPlanningDependenciesUntouched(harness, engine, expectedFenceCalls = 1)
         }
     }
 

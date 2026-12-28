@@ -5,7 +5,7 @@
     "repository": "lavasecurity/lavasec-ios-internal",
     "packageDirectory": "ReactNative",
     "license": "AGPL-3.0-only",
-    "revision": "4e552f33ab973c32539071f327803198f40279f5"
+    "revision": "d1fc09022ce036ce130642371abf7bab8ee81552"
   },
   "roots": [
     "app",
@@ -17,8 +17,8 @@
   ],
   "counts": {
     "android-only": 16,
-    "divergence": 66,
-    "upstream": 203,
+    "divergence": 67,
+    "upstream": 202,
     "overlay": 43,
     "ios-platform": 21
   },
@@ -46,8 +46,8 @@
     },
     {
       "path": "android/EditionSettingsScreen.tsx",
-      "bytes": 5473,
-      "sha256": "74a830025424f9430b0d7c88f4742c45e6dffc3a18625bed0c3a2d301f921849",
+      "bytes": 4999,
+      "sha256": "128adb7cf074d45408d99915e0b9719b24e0a30fa2e6dcc051c7bf09fc118e13",
       "class": "android-only",
       "rationale": "Android-only module with no canonical iOS counterpart; reviewed."
     },
@@ -75,7 +75,7 @@
     {
       "path": "android/edition.ts",
       "bytes": 1262,
-      "sha256": "c1e0d868714128e3100278394fd5919f8281fe792f2cb87ff500541cee975dbb",
+      "sha256": "bb24a6cb3404604b4e3d5ec40c4f05dcf9ef9b1ca2bb3becc4cdbd1905bedf0a",
       "class": "android-only",
       "rationale": "Android-only module with no canonical iOS counterpart; reviewed."
     },
@@ -95,15 +95,15 @@
     },
     {
       "path": "android/material-symbols.ts",
-      "bytes": 4864,
-      "sha256": "ac382dedd7905c9303212d5a5ffdc3aa0a9c1a4835ee8c9fa047d2134b6594aa",
+      "bytes": 4942,
+      "sha256": "89dfd731e12fb2022cb762cd8eb42b8c45cb5129fbc5fbf8d02d3500ca2fad0e",
       "class": "android-only",
       "rationale": "Android-only module with no canonical iOS counterpart; reviewed."
     },
     {
       "path": "android/runtime.ts",
-      "bytes": 57972,
-      "sha256": "598858752192397dbeab934f038bf1c71db57b28c288fc68e1a1760ae89b6d5c",
+      "bytes": 58975,
+      "sha256": "28076cfac50402f7e68ef72676500db8859ef714e8a2c44b29d76b7034c9b07b",
       "class": "android-only",
       "rationale": "Android-only module with no canonical iOS counterpart; reviewed."
     },
@@ -118,11 +118,11 @@
     },
     {
       "path": "app/contract.ts",
-      "bytes": 16755,
-      "sha256": "8af3b04046ce7037bb77ab2b63c0c5f6d78cd5f82f91a5e2c3bb3c48072e8f1d",
+      "bytes": 16850,
+      "sha256": "c3a9fb85f1e29c84c4eef7901276d984c7735281af5e903a3881affaa7fada67",
       "class": "divergence",
       "base": "app/contract.ts",
-      "baseSha256": "291856ece7ccf65ae487edc90a903ac6e1f6ccc9f87da198e3e38aa6d4ddbff6",
+      "baseSha256": "179c72cc3a7ba8d631100bad28b1c53ff2af3b4fe4993e0c45da4d18c0fcf929",
       "rationale": "Canonical app module adapted for Android (locale/action/contract projection)."
     },
     {
@@ -163,8 +163,8 @@
       "sha256": "4f670bf53147cd8b6e5b93aef6251e7373ad6c336c6de3d15c25c26e0552af0c",
       "class": "divergence",
       "base": "app/read-cache.ts",
-      "baseSha256": "b1cefaa4a6cb5a240c7ab685de3fdd0621b3a3d7cfb03793c263a3188b3612ff",
-      "rationale": "Canonical app module adapted for Android (locale/action/contract projection)."
+      "baseSha256": "de2c141eb232fa0cde17322b28cba926ec48e331fbd52ba65bd1a6e4babaddd4",
+      "rationale": "Still carries account and cloud-backup shapes that iOS #982 removed, besides its Android adaptation. Neither edition offers them and the native bridge refuses their commands. See docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "app/store.ts",
@@ -172,8 +172,8 @@
       "sha256": "8a7a76bc11f8764afcddc82668f0d043fda021e86c0b12536866ba95d5ecf15a",
       "class": "divergence",
       "base": "app/store.ts",
-      "baseSha256": "3844be23ec651bb973a0fc4bcbcb1526d4135075095c772e5f2e74746c5897f0",
-      "rationale": "Canonical app module adapted for Android (locale/action/contract projection)."
+      "baseSha256": "c148eba68f054066efa3227930dfeb12a22935801578a2fe8b36ae73913978a6",
+      "rationale": "Still carries account and cloud-backup shapes that iOS #982 removed, besides its Android adaptation. Neither edition offers them and the native bridge refuses their commands. See docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "app/text-metrics.ts",
@@ -184,11 +184,11 @@
     },
     {
       "path": "app/translations.ts",
-      "bytes": 1986045,
-      "sha256": "381b597f335e7e06311e8380e4703e0a96741e9c671ed38dd43954e9c0f8147e",
+      "bytes": 1993157,
+      "sha256": "0bafb12b615c08744e0ec24a94175a24af5ef287dd7da97f6914607bffc20da6",
       "class": "divergence",
       "base": "app/translations.ts",
-      "baseSha256": "e9c216b05fd6e29322c396716c387690bd27a43db98680776f71647fb623884d",
+      "baseSha256": "31c6b477a17418e2e9c703127c6dbde66afca598c651fc7b12f1fc917ed69bab",
       "rationale": "Canonical app module adapted for Android (locale/action/contract projection)."
     },
     {
@@ -1149,12 +1149,12 @@
     },
     {
       "path": "review/ActivityScreen.tsx",
-      "bytes": 11711,
-      "sha256": "12748fad7a9b698fa55755de6d97bdcafef37ddef5baa64f59df1a947fc884e4",
+      "bytes": 11694,
+      "sha256": "4aaa44158196e89bdfba973d3f2ef7c9517b8583f18efc176f8914781d8c3b67",
       "class": "divergence",
       "base": "review/ActivityScreen.tsx",
       "baseSha256": "70f7e20541cfe87378e167d8ea162b9056cd19b3731e4ae614f89d483e0e2e90",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/ActivityShareCard.tsx",
@@ -1163,7 +1163,7 @@
       "class": "divergence",
       "base": "review/ActivityShareCard.tsx",
       "baseSha256": "b274c490bf89d3057b4e9e38df147c53e94a6d2bb0f6a6a2ddee3e1912bcd10e",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/BufferedInput.android.tsx",
@@ -1188,7 +1188,7 @@
       "class": "divergence",
       "base": "review/ContextMenu.tsx",
       "baseSha256": "89b9fec06d05204aa3a9a78a395d2b0eb20345cc5f4877b68d9a2a5d321e3912",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/CustomEntryScreen.tsx",
@@ -1197,7 +1197,7 @@
       "class": "divergence",
       "base": "review/CustomEntryScreen.tsx",
       "baseSha256": "279cef684b897f4557d8fcaea12112a026b00962f7143992d52b963a91ff6453",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/DNSPatchScreen.tsx",
@@ -1208,12 +1208,12 @@
     },
     {
       "path": "review/DNSScreen.tsx",
-      "bytes": 18742,
-      "sha256": "8322ec2d8fc0f93c51c793229bd63ab58ddfe38d600e848f907017a3177798dc",
+      "bytes": 18751,
+      "sha256": "2d6b5c26279aeba6123b5e80736668e404cfd3a6a1b86459c8c73bd8d2dfa75c",
       "class": "divergence",
       "base": "review/DNSScreen.tsx",
-      "baseSha256": "bcc7d18724850336b05d21d1ff5ccf9366b18f42a08f89aebd93a4fe3520b00f",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "baseSha256": "73d06402a10fb4f823a06e4c48c66abe4ee6794deaa483d7567c455e5757162b",
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/DiagnosticScreens.tsx",
@@ -1222,7 +1222,7 @@
       "class": "divergence",
       "base": "review/DiagnosticScreens.tsx",
       "baseSha256": "d6657ebebfc94a194ae4a002ea57b09e89922b673360edce7e6544de0d9df1cb",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/DomainCheckScreen.tsx",
@@ -1231,7 +1231,7 @@
       "class": "divergence",
       "base": "review/DomainCheckScreen.tsx",
       "baseSha256": "c6f633e804d9ec799d65cd3119162b3a164e81da30b59b3b828070c08ab925cc",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/ExploreScreen.tsx",
@@ -1240,7 +1240,7 @@
       "class": "divergence",
       "base": "review/ExploreScreen.tsx",
       "baseSha256": "9a30597f1d1a13848d8c816ee007d73343d5b900259739d007250343a4e08351",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/FeedbackFlow.tsx",
@@ -1249,7 +1249,7 @@
       "class": "divergence",
       "base": "review/FeedbackFlow.tsx",
       "baseSha256": "bb637375dff871b478f440200353fc176f75ccd22b33a4521338a803c5a3202a",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/FeedbackScreen.tsx",
@@ -1258,7 +1258,7 @@
       "class": "divergence",
       "base": "review/FeedbackScreen.tsx",
       "baseSha256": "7527978e7e84c6d1486a51f00b9a9531c00ce9d2cba44d9ac560497b9697d298",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/FilterRoute.tsx",
@@ -1267,7 +1267,7 @@
       "class": "divergence",
       "base": "review/FilterRoute.tsx",
       "baseSha256": "6b09b3a993f68fcbf4012767c142a69ead0f9e3e165a3889a13fc85d3b508278",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/FilterScreens.tsx",
@@ -1275,8 +1275,8 @@
       "sha256": "8ae7253a64bd00662bf90cee36541c53a3e28ea7294226b19a51c5c9c22a83a6",
       "class": "divergence",
       "base": "review/FilterScreens.tsx",
-      "baseSha256": "6aa8fceafc77cb5ff4555a68213424f23a0dfe26c3f47244a0f967424d33851e",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "baseSha256": "6fe504828e4e9a1cffe525650bae39829702b65aec0fd21359054e76c2519a35",
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/FilterShareCard.tsx",
@@ -1292,7 +1292,7 @@
       "class": "divergence",
       "base": "review/ForegroundFlowScreen.tsx",
       "baseSha256": "d833ec3fb0e273233908a5e4807d610426086052704acb83e5b45ed8703e5b04",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/HelpScreens.android.tsx",
@@ -1319,21 +1319,21 @@
     },
     {
       "path": "review/LavaUIReview.android.tsx",
-      "bytes": 37349,
-      "sha256": "2b3c5d6ed725844ebb71f8e45c85eca07739169679a0aae35979b94d5b67d4a5",
+      "bytes": 37280,
+      "sha256": "b7a18837cf0e78396d51b56a2c38a5578e532fdc70447cec9f1bdc9b30310472",
       "class": "overlay",
       "base": "review/LavaUIReview.tsx",
-      "baseSha256": "ab88a2f9f5dad62a731c5ada64c1a32fa8362881606e821ff5a56cc3efb50511",
+      "baseSha256": "83feaaf9d439144e460f44855fe9fccf96402fe800552c716c5ce241e73c6668",
       "rationale": "Android platform override for review/LavaUIReview.tsx; reviewed leaf/route adaptation kept behind the shared contract."
     },
     {
       "path": "review/LavaUIReview.tsx",
-      "bytes": 16575,
-      "sha256": "755b48e82ac4c35a3848d9e35a189cc693b8ddd92d3904a9c17b198a39f1e32f",
+      "bytes": 16571,
+      "sha256": "23a765a4ee6d9cea4bc724d1f1d7b3db61655a3329caa4e66acab97f7d5403dc",
       "class": "divergence",
       "base": "review/LavaUIReview.tsx",
-      "baseSha256": "ab88a2f9f5dad62a731c5ada64c1a32fa8362881606e821ff5a56cc3efb50511",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "baseSha256": "83feaaf9d439144e460f44855fe9fccf96402fe800552c716c5ce241e73c6668",
+      "rationale": "Still carries account and cloud-backup shapes that iOS #982 removed, besides its Android adaptation. Neither edition offers them and the native bridge refuses their commands. See docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/NativePageScreen.tsx",
@@ -1342,7 +1342,7 @@
       "class": "divergence",
       "base": "review/NativePageScreen.tsx",
       "baseSha256": "53bc1fe263eacda774de9ee4072c831977eceb06fdd8679c551da695638b19b8",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/OnboardingFlow.tsx",
@@ -1351,7 +1351,7 @@
       "class": "divergence",
       "base": "review/OnboardingFlow.tsx",
       "baseSha256": "f44c000eee150dd69e3267e7c86eca418c4a1df6bf4cabe4ded977d68984faa9",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/OnboardingSurface.android.tsx",
@@ -1390,7 +1390,7 @@
       "class": "divergence",
       "base": "review/PresentationCover.tsx",
       "baseSha256": "ab5c336d8a848b48a00a1d408c7eddaa706521def30bfb168a833ce32eebd7bf",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/QARoot.android.tsx",
@@ -1420,16 +1420,16 @@
       "class": "divergence",
       "base": "review/ReviewContext.tsx",
       "baseSha256": "a6df213401628d74b9abdcd0cd78f25d5c74e5c318bdbf73363a1033035ca24e",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/SettingsScreens.tsx",
-      "bytes": 36826,
-      "sha256": "31abb8d3a97813342dfa200a776a8b9ed1a1cc091faf98d7a1faf7f9f3ea3851",
+      "bytes": 30568,
+      "sha256": "5181e56024abd34b897e55958ff71f4a3111b347ad22751607d0077754cfcbc7",
       "class": "divergence",
       "base": "review/SettingsScreens.tsx",
-      "baseSha256": "e7fb35a8cd253d58daddc7aa5d3465dc54add99b0f9c0a7c7955183b4044cbef",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "baseSha256": "75dfcd3184af5259ee11a27a082bb1e1c78085c65ae1f9e6c77818fd2b71d129",
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/SudokuScreen.tsx",
@@ -1445,7 +1445,7 @@
       "class": "divergence",
       "base": "review/VPNEditorFlow.tsx",
       "baseSha256": "004723b2f559a02039e35d560e187e98dd4ade447712735992997f23b97b4e43",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/activity-model.ts",
@@ -1461,7 +1461,7 @@
       "class": "divergence",
       "base": "review/activity-scaffold.tsx",
       "baseSha256": "3e9f0130ebf487e499cfd60974a8cfb3967fa6e37877eb390b33dbcca9f19709",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/activity-share-actions.ts",
@@ -1470,7 +1470,7 @@
       "class": "divergence",
       "base": "review/activity-share-actions.ts",
       "baseSha256": "ae9ca75ca7af9c8d61bc1c6b03d5158a4a932b3e53094e07538979394db1bf77",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/android-route-removal.ts",
@@ -1486,7 +1486,7 @@
       "class": "divergence",
       "base": "review/appearance-store.ts",
       "baseSha256": "b4ec7b4c9a2ca15c6ca16ccfac6da87f017ba8af258f3e4235f876155a3c6c10",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/billing-terms.ts",
@@ -1509,7 +1509,7 @@
       "class": "divergence",
       "base": "review/connection-model.ts",
       "baseSha256": "8b4a0b76e5384815a453a5e96075854cfcf217ffda8875f5523b4b2cf339a89f",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/connection-reveal.ts",
@@ -1525,7 +1525,7 @@
       "class": "divergence",
       "base": "review/detail-scaffold.tsx",
       "baseSha256": "903f8d35e79925c07cac541cc78b1963f787105780d5d2e115f6f68f5dfb9729",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/discovery.ts",
@@ -1541,7 +1541,7 @@
       "class": "divergence",
       "base": "review/dns-editor.tsx",
       "baseSha256": "50f908b12433f19708fcf1be5960eeac67d44d394796b696e9ed42da0165d8b5",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/explore-playback.ts",
@@ -1557,7 +1557,7 @@
       "class": "divergence",
       "base": "review/filter-route.ts",
       "baseSha256": "3156f6d1a122ef2139cd68e07bb7c22511b37d4e790b5de3097709f5295690d1",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/form-scaffold.tsx",
@@ -1566,7 +1566,7 @@
       "class": "divergence",
       "base": "review/form-scaffold.tsx",
       "baseSha256": "4de5dac84dca174def1bb0015fc9834614fb6a2ef21fdd097c114cd0569ee9e7",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/guard-material.tsx",
@@ -1575,7 +1575,7 @@
       "class": "divergence",
       "base": "review/guard-material.tsx",
       "baseSha256": "63b390ef80c852435615a74c1d9c01594c9310da97035876326a6cf8146c3d98",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/import-model.ts",
@@ -1619,7 +1619,7 @@
       "class": "divergence",
       "base": "review/navigation-scaffold.ts",
       "baseSha256": "3d4b0c166a3a0b7790a42e80fef8223190b63bcd69963f85e955a326839739d0",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/navigation.ts",
@@ -1628,7 +1628,7 @@
       "class": "divergence",
       "base": "review/navigation.ts",
       "baseSha256": "934de144d942285c94ac2e77aad4142be0056539133f178c8d2e5bbc92cbd7a7",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/onboarding-geometry.ts",
@@ -1637,7 +1637,7 @@
       "class": "divergence",
       "base": "review/onboarding-geometry.ts",
       "baseSha256": "f14377227e58c0264d3cdcdc4e07e02457a84f00be93a3eab9b24cdd8b4bfbaa",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/onboarding-motion.ts",
@@ -1660,7 +1660,7 @@
       "class": "divergence",
       "base": "review/paging-scaffold.tsx",
       "baseSha256": "82ef3209b337d1238aee0bc46a82037fbf43a237999744b0040e4154b9ec75de",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/plus-entry.ts",
@@ -1669,7 +1669,7 @@
       "class": "divergence",
       "base": "review/plus-entry.ts",
       "baseSha256": "6711e95d91e1c56c62544a01838667f8ffff747a0fd54afd9fd6e2b962e7f6b8",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/plus-intents.tsx",
@@ -1678,7 +1678,7 @@
       "class": "divergence",
       "base": "review/plus-intents.tsx",
       "baseSha256": "9523ac811c4f5cd719fd5b145fb80c48744180c0a16ca04b8702775c9f94920c",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/plus-scaffold.tsx",
@@ -1687,7 +1687,7 @@
       "class": "divergence",
       "base": "review/plus-scaffold.tsx",
       "baseSha256": "e504526b117b14c8b4b23e04644d7fbf0e9d3fdbb6e9b4263a78058b52ae9c25",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/presentation-owner.android.tsx",
@@ -1710,7 +1710,7 @@
       "class": "divergence",
       "base": "review/primitives.tsx",
       "baseSha256": "b7d9b749df132250d774e4f9263e3c616e06b797f1897a0f46b073b170f37f0f",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/scaffold.tsx",
@@ -1719,16 +1719,16 @@
       "class": "divergence",
       "base": "review/scaffold.tsx",
       "baseSha256": "ebc53cf86b56869ffc796de2d3da2f95413de023259f4ffb8ab203e4de3dbba1",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/screens.tsx",
-      "bytes": 8468,
-      "sha256": "742f87fc808f215b14b31734301cf2ebc05b89db4cc1316700dc6f0c7eb2c8fb",
+      "bytes": 6315,
+      "sha256": "30c12ec2e2feab291840a37021c6668f39b687b9a64b47f16a461c3ff7d4d7f7",
       "class": "divergence",
       "base": "review/screens.tsx",
-      "baseSha256": "d316ef94e8fa40ec8067354a30a043ce9f1a3166c86150a01c6f62c8f0bb9784",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "baseSha256": "9a53c5fce628e5d6565c7f01e2831909e26458a51bb102b29b794d65a5d0637b",
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/session.ts",
@@ -1737,7 +1737,7 @@
       "class": "divergence",
       "base": "review/session.ts",
       "baseSha256": "d600c59853948d693961f6c20e25d75dc446fd7011baf09d2c1bb8f9b8f96010",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/settings-scaffold.tsx",
@@ -1746,16 +1746,16 @@
       "class": "divergence",
       "base": "review/settings-scaffold.tsx",
       "baseSha256": "76c8132b16d3af289cc3e2bfafe8205f2433c6d1b02b181d5306c32d5f49219c",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/story-scaffold.tsx",
-      "bytes": 37954,
-      "sha256": "003fee97a17dc05566217c87b104b516098588f85807cf2ae3bb3aebb3eeb937",
+      "bytes": 41367,
+      "sha256": "f136008c1b65214c29d6512a5a4cc6f9fb6665ae7745b5e051fe41afd157b071",
       "class": "divergence",
       "base": "review/story-scaffold.tsx",
-      "baseSha256": "dd4e0ef4ca0e65c530c983544a052ed54d73aa08f63a701c8de9635a39a97801",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "baseSha256": "2162798328ed76393d5f5f298d137dbfdd4bce3ff2cd02e12e78e703bc2d9f2b",
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/sudoku-model.ts",
@@ -1778,7 +1778,7 @@
       "class": "divergence",
       "base": "review/sudoku-scaffold.tsx",
       "baseSha256": "e28205d99d5e17f36d5090d9bf9896f89d7a9a0f9bccdbf250b0c34b47090be3",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "review/vpn-page-admission.ts",
@@ -1787,7 +1787,7 @@
       "class": "divergence",
       "base": "review/vpn-page-admission.ts",
       "baseSha256": "b99016b7631a47b20a7b81cb3afcb67c847e2b7901637ec095678ab8321db290",
-      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-11-09.md."
+      "rationale": "Retained/adapted Android screen and native-owner integration; differs from the pinned iOS target. Adoption scope and remaining work are recorded in docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "specs/LavaBackupCredentialNativeComponent.android.tsx",
@@ -2178,15 +2178,17 @@
       "sha256": "fb6529204ac2766f1d991d50b55668ca6773bc7d14977c4c2eafbf34818884ad",
       "class": "divergence",
       "base": "src/flows/account-backup/AccountBackupFlow.tsx",
-      "baseSha256": "e725a85c6659f639fa690edaa0057618ad90f23907778f7cdd428c1530729a24",
-      "rationale": "Shared foundation file with Android platform adaptation."
+      "baseSha256": "2aa5a8afbf0eff55207b3822fcdaec71cdc5e98be318d681473b1058ccbc1ae7",
+      "rationale": "Still carries account and cloud-backup shapes that iOS #982 removed, besides its Android adaptation. Neither edition offers them and the native bridge refuses their commands. See docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "src/flows/account-backup/types.ts",
       "bytes": 1703,
       "sha256": "1b475b1848a98ed33bcd5042c76fb47faee63abc63c362df5ba155f13b984f8a",
-      "class": "upstream",
-      "baseSha256": "1b475b1848a98ed33bcd5042c76fb47faee63abc63c362df5ba155f13b984f8a"
+      "class": "divergence",
+      "base": "src/flows/account-backup/types.ts",
+      "baseSha256": "c2d714dfe4ee02889f3eeff4e75a6cccb7ba81af643101745efd9b4c465859f0",
+      "rationale": "Still carries account and cloud-backup shapes that iOS #982 removed, besides its Android adaptation. Neither edition offers them and the native bridge refuses their commands. See docs/android-ios-latest-sync-2026-12-27.md."
     },
     {
       "path": "src/flows/dns-help/DNSHelpScreen.tsx",
@@ -2309,20 +2311,20 @@
     },
     {
       "path": "src/flows/qa/QAScreens.tsx",
-      "bytes": 11660,
-      "sha256": "fca863605b83978d5783128a9a1c035a88295c19d7a32faccedf09835d591145",
+      "bytes": 12147,
+      "sha256": "db491a69babb710adad9207b9a54c6206a0537fdb9cc87b1a44881c9877af64e",
       "class": "divergence",
       "base": "src/flows/qa/QAScreens.tsx",
-      "baseSha256": "41bcfe3d8538a468828532e0ed11f507a868748994ca9cb51fea820660f2ca0f",
+      "baseSha256": "09b08e917acf600fcd8d238461d953930bee58abfb1b194465591e4289ea6dd6",
       "rationale": "Shared foundation file with Android platform adaptation."
     },
     {
       "path": "src/flows/qa/contract.ts",
-      "bytes": 1046,
-      "sha256": "6da61e1adf031cd99e0fbff9441be1a0fb2176cbd359af2a393c9ed3db189e49",
+      "bytes": 1067,
+      "sha256": "703392fc6b9d9d7c0913b35006e3c1ffe165af00d9ac17784582376e6ecaefde",
       "class": "divergence",
       "base": "src/flows/qa/contract.ts",
-      "baseSha256": "a6a33f7182c9654761ded3e25efb852ebe09d891980affaf52c32cadfb0bb43b",
+      "baseSha256": "9b708a47aa92be355a4b40e5b594d60850a69341cd834b638bf2df660d2affd8",
       "rationale": "Shared foundation file with Android platform adaptation."
     },
     {

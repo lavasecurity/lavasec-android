@@ -52,6 +52,14 @@ internal class AndroidAccountSessionStore(
         }
     }
 
+    /** Upgrade-only cleanup, including orphan ciphertext left before pointer publication. */
+    suspend fun retireLegacySession() = withContext(Dispatchers.IO) {
+        lock.withLock {
+            pointer.delete()
+            items.accounts().forEach { items.delete(it) }
+        }
+    }
+
     override suspend fun clear() = withContext(Dispatchers.IO) {
         lock.withLock {
             // Publish a durable signed-out tombstone before deleting encrypted generations.

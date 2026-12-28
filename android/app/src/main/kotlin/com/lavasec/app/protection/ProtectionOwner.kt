@@ -53,6 +53,12 @@ data class ProtectionOwnerState(
      */
     val resolverHealth: com.lavasec.app.presentation.resolver.ResolverHealthUi? = null,
     val commandInFlight: Boolean = false,
+    /**
+     * The Guard the user accepted a command on, kept while that command runs. Status keeps
+     * moving under it, but the label, tone and layout of the controls must not rename work that
+     * already started (iOS `ProtectionActionPresentation`, iOS #985). Null when no command runs.
+     */
+    val acceptedGuard: GuardProtectionHealthUi? = null,
     val reconstructionRequired: Boolean = false,
     val error: String? = null,
     /**
@@ -129,7 +135,7 @@ class ProtectionOwner(
                 // One assessment serves both projections: the Guard status and
                 // the typed resolver health for the DNS Resolver surface, so the
                 // two surfaces can never disagree about the runtime state.
-                val assessment = exactHealth.health.assessment.takeIf {
+                val assessment = exactHealth.assessment.takeIf {
                     exactHealth.health.context != null
                 }
                 GuardProtectionHealthUi.from(
@@ -430,6 +436,7 @@ class ProtectionOwner(
             if (closed.get()) return
             mutableState.value = mutableState.value.copy(
                 commandInFlight = inFlight,
+                acceptedGuard = mutableState.value.run { acceptedGuard ?: guard }.takeIf { inFlight },
                 reconstructionRequired = reconstructionRequired,
                 error = error,
             )

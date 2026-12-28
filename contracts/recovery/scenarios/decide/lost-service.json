@@ -1,0 +1,348 @@
+{
+  "$contract": "lava-recovery-decide-scenarios",
+  "version": "1.0.0",
+  "topic": "lost-service",
+  "scenarios": [
+    {
+      "id": "lost-service.unconfirmed-device-rechecks",
+      "why": "Without independent proof of the Device tier, keep checking. Silence alone never restarts.",
+      "inputs": {"hasDeviceTier": true, "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff"}
+    },
+    {
+      "id": "lost-service.other-tier-confirmed-rechecks",
+      "why": "Proof of a different tier does not justify a restart for this one.",
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierTwo", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff"}
+    },
+    {
+      "id": "lost-service.confirmed-device-restarts",
+      "why": "The Device tier is proven reachable with addresses from an earlier network. A restart reads them again.",
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "restart-deviceDNSRecapture", "owner": "lava", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff", "budget": {"remaining": 3}}
+    },
+    {
+      "id": "lost-service.confirmed-second-tier-device-restarts",
+      "why": "The same repair applies when Device DNS is the fallback tier.",
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierTwo", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierTwo"}
+      ],
+      "expect": {"step": "restart-deviceDNSRecapture", "owner": "lava", "severity": "recovering", "service": "uncovered-tierTwo", "action": "turnOff", "budget": {"remaining": 3}}
+    },
+    {
+      "id": "lost-service.device-read-on-this-route-rechecks",
+      "why": "Reading the same addresses again on the same route repairs nothing.",
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true, "deviceCaptureOnCurrentRoute": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff"}
+    },
+    {
+      "id": "lost-service.device-read-on-this-route-ignores-spent-budget",
+      "why": "No restart is pending, so a spent budget asks for nothing.",
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true, "deviceCaptureOnCurrentRoute": true, "attempts": [-10, -110, -210]},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff"}
+    },
+    {
+      "id": "lost-service.no-permission-rechecks",
+      "why": "Setup, filtering or intent does not permit a repair, so only checks go on.",
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": false, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff"}
+    },
+    {
+      "id": "lost-service.no-relaunch-asks-user",
+      "why": "The system cannot be relied on to start the tunnel again, so the user must.",
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": false},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "reconnect", "owner": "user", "severity": "needs-reconnect", "service": "uncovered-tierOne", "action": "reconnect", "budget": {"remaining": 3}}
+    },
+    {
+      "id": "lost-service.doubted-backup-holds-restart",
+      "why": "A backup answer that is only in doubt may still be serving. It holds the restart.",
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierTwo", "kind": "fixed"},
+        {"at": -11, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "encrypted-fallback", "service": "served-tierTwo", "resolverKind": "fixed", "action": "turnOff"}
+    },
+    {
+      "id": "lost-service.doubted-backup-past-bound-restarts",
+      "why": "Nothing settled the doubt within the bound, so the repair goes ahead.",
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierTwo", "kind": "fixed"},
+        {"at": -15, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "restart-deviceDNSRecapture", "owner": "lava", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff", "budget": {"remaining": 3}}
+    },
+    {
+      "id": "lost-service.chain-checks-before-restart",
+      "why": "A restart ends the whole chain. The tunnel gets its own check first.",
+      "evidence": {"isChained": true},
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -1, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "verifyTunnelDNS", "owner": "lava", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff"}
+    },
+    {
+      "id": "lost-service.chain-checks-before-restart-tunnel-only",
+      "why": "The same wait when every permitted resolver is behind the tunnel.",
+      "evidence": {"isChained": true},
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true, "tunnelOnly": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -1, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "checkTunnelDNS", "owner": "lava", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff"}
+    },
+    {
+      "id": "lost-service.chain-wait-just-inside-bound",
+      "why": "The chain keeps its check for the whole wait.",
+      "evidence": {"isChained": true},
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -14.999, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "verifyTunnelDNS", "owner": "lava", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff"}
+    },
+    {
+      "id": "lost-service.chain-wait-over-restarts",
+      "why": "Silence past the wait restarts.",
+      "evidence": {"isChained": true},
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -15, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "restart-deviceDNSRecapture", "owner": "lava", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff", "budget": {"remaining": 3}}
+    },
+    {
+      "id": "lost-service.chain-wait-future-clock-restarts",
+      "why": "A clock that stepped back holds nothing.",
+      "evidence": {"isChained": true},
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": 5, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "restart-deviceDNSRecapture", "owner": "lava", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff", "budget": {"remaining": 3}}
+    },
+    {
+      "id": "lost-service.dns-only-restart-not-delayed",
+      "why": "Without a chain there is nothing to protect by waiting.",
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -1, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "restart-deviceDNSRecapture", "owner": "lava", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff", "budget": {"remaining": 3}}
+    },
+    {
+      "id": "lost-service.chain-lost-verifies-tunnel",
+      "why": "Lost service in a chain always has a check ordered.",
+      "evidence": {"isChained": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "verifyTunnelDNS", "owner": "lava", "severity": "recovering", "service": "uncovered-none", "action": "turnOff"}
+    },
+    {
+      "id": "lost-service.chain-lost-tunnel-only",
+      "why": "With no physical alternative the driver runs the bounded check.",
+      "evidence": {"isChained": true},
+      "inputs": {"tunnelOnly": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "checkTunnelDNS", "owner": "lava", "severity": "recovering", "service": "uncovered-none", "action": "turnOff"}
+    },
+    {
+      "id": "lost-service.chain-device-read-on-this-route",
+      "why": "A chained session with fresh Device addresses keeps checking its tunnel.",
+      "evidence": {"isChained": true},
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true, "deviceCaptureOnCurrentRoute": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "verifyTunnelDNS", "owner": "lava", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff"}
+    },
+    {
+      "id": "lost-service.local-receive-fault-restarts",
+      "why": "A sustained local receive fault is repaired by rebuilding the transport.",
+      "evidence": {"health": {"lastFailureReason": "receive-failed", "consecutiveUpstreamFailureCount": 3, "lastUpstreamFailureAt": -1}},
+      "inputs": {"repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "restart-wedge", "owner": "lava", "severity": "recovering", "service": "uncovered-none", "action": "turnOff", "budget": {"remaining": 2}}
+    },
+    {
+      "id": "lost-service.local-receive-fault-with-device-tier",
+      "why": "A configured Device tier owns recapture, so the transport is not rebuilt.",
+      "evidence": {"health": {"lastFailureReason": "receive-failed", "consecutiveUpstreamFailureCount": 3, "lastUpstreamFailureAt": -1}},
+      "inputs": {"hasDeviceTier": true, "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "waitForUpstream", "owner": "network", "severity": "recovering", "service": "uncovered-none", "action": "turnOff"}
+    },
+    {
+      "id": "lost-service.brief-receive-fault-rechecks",
+      "why": "Two failures are not a sustained fault.",
+      "evidence": {"health": {"lastFailureReason": "receive-failed", "consecutiveUpstreamFailureCount": 2, "lastUpstreamFailureAt": -1}},
+      "inputs": {"repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "uncovered-none", "action": "turnOff"}
+    },
+    {
+      "id": "lost-service.silent-remote-waits-for-upstream",
+      "why": "The resolver is silent. No local restart changes that.",
+      "evidence": {"health": {"lastFailureReason": "timeout", "consecutiveUpstreamFailureCount": 3, "lastUpstreamFailureAt": -1}},
+      "inputs": {"repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "waitForUpstream", "owner": "network", "severity": "recovering", "service": "uncovered-none", "action": "turnOff"}
+    },
+    {
+      "id": "lost-service.rejecting-remote-waits-for-upstream",
+      "why": "The resolver refuses. No local restart changes that.",
+      "evidence": {"health": {"lastFailureReason": "rejected-response", "consecutiveUpstreamFailureCount": 3, "lastUpstreamFailureAt": -1}},
+      "inputs": {"repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "waitForUpstream", "owner": "network", "severity": "recovering", "service": "uncovered-none", "action": "turnOff"}
+    },
+    {
+      "id": "lost-service.http-error-waits-for-upstream",
+      "why": "An HTTP error asks for server backoff from the first failure.",
+      "evidence": {"health": {"lastFailureReason": "http-status-failure", "consecutiveUpstreamFailureCount": 1, "lastUpstreamFailureAt": -1}},
+      "inputs": {"repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "waitForUpstream", "owner": "network", "severity": "recovering", "service": "uncovered-none", "action": "turnOff"}
+    },
+    {
+      "id": "lost-service.silent-device-with-remote-failure-rechecks",
+      "why": "A silent Device leg can still be repaired, so the tree does not give up on the remote.",
+      "evidence": {"health": {"lastFailureReason": "timeout", "consecutiveUpstreamFailureCount": 3, "lastUpstreamFailureAt": -1}},
+      "inputs": {"repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff"}
+    },
+    {
+      "id": "lost-service.no-failure-evidence-rechecks",
+      "why": "Lost service without a diagnosed cause is checked again.",
+      "inputs": {"repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "uncovered-none", "action": "turnOff"}
+    },
+    {
+      "id": "lost-service.receive-fault-without-relaunch",
+      "why": "The repair is known but only the user can start it.",
+      "evidence": {"health": {"lastFailureReason": "receive-failed", "consecutiveUpstreamFailureCount": 3, "lastUpstreamFailureAt": -1}},
+      "inputs": {"repairPermitted": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "reconnect", "owner": "user", "severity": "needs-reconnect", "service": "uncovered-none", "action": "reconnect", "budget": {"remaining": 2}}
+    },
+    {
+      "id": "lost-service.loss-dates-from-first-unserved-client",
+      "why": "Later unserved lookups do not move the start of the loss, so they cannot extend the chain's wait.",
+      "evidence": {"isChained": true},
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierTwo", "kind": "fixed"},
+        {"at": -15, "change": "lookupUnserved", "silent": true, "device": "tierOne"},
+        {"at": -1, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "restart-deviceDNSRecapture", "owner": "lava", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff", "budget": {"remaining": 3}}
+    },
+    {
+      "id": "lost-service.loss-dates-from-client-not-probe",
+      "why": "A probe that confirms the loss does not restart the chain's wait.",
+      "evidence": {"isChained": true},
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierTwo", "kind": "fixed"},
+        {"at": -15, "change": "lookupUnserved", "silent": true, "device": "tierOne"},
+        {"at": -1, "change": "probeFailed"}
+      ],
+      "expect": {"step": "restart-deviceDNSRecapture", "owner": "lava", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff", "budget": {"remaining": 3}}
+    },
+    {
+      "id": "lost-service.newest-lookup-names-the-device-leg",
+      "why": "While service is lost, the newest unserved lookup says which Device leg is silent.",
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true},
+        {"at": -1, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "restart-deviceDNSRecapture", "owner": "lava", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff", "budget": {"remaining": 3}}
+    },
+    {
+      "id": "lost-service.probe-keeps-the-doubts-device-leg",
+      "why": "A probe that names no Device leg keeps the one the client reported.",
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "fixed"},
+        {"at": -3, "change": "lookupUnserved", "silent": true, "device": "tierOne"},
+        {"at": -1, "change": "probeFailed"}
+      ],
+      "expect": {"step": "restart-deviceDNSRecapture", "owner": "lava", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff", "budget": {"remaining": 3}}
+    }
+  ]
+}

@@ -16,7 +16,7 @@ TOKENS_PATH = DESIGN_SYSTEM / "LavaTokens.kt"
 THEME_PATH = DESIGN_SYSTEM / "LavaTheme.kt"
 ICONS_PATH = DESIGN_SYSTEM / "LavaIcons.kt"
 COMPONENTS_PATH = DESIGN_SYSTEM / "LavaComponents.kt"
-PINNED_IOS_SHA256 = "fdd5ea879f372b49342b86bbb53f116305d087a88046f055bf2c33df6fc015eb"
+PINNED_IOS_SHA256 = "b2c88dcc8e2c90004b833cbefe1ed1affaf1a330fa07fc856f6fdd27a3087394"
 RADII_TARGETS = {
     "cardCornerRadius": "card",
     "compactCornerRadius": "compact",
@@ -181,6 +181,7 @@ class AndroidDesignTokensTest(unittest.TestCase):
     def test_android_resolution_is_separate_and_covers_every_canonical_leaf(self) -> None:
         resolution = json.loads(RESOLUTION_PATH.read_text(encoding="utf-8"))
         self.assertEqual(PINNED_IOS_SHA256, resolution["canonicalSha256"])
+        self.assertRegex(resolution["source"]["commit"], "^[0-9a-f]{40}$")
         expected = contract_leaves(self.contract)
         actual = resolution["contractLeafMappings"]
         self.assertEqual(set(expected), set(actual))

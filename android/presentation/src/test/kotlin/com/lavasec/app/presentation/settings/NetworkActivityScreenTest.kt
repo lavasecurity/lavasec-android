@@ -64,8 +64,6 @@ class NetworkActivityScreenTest {
                 "only if you attach it to a bug report.",
         ).assertExists()
         compose.onNodeWithText("Kept on this device for 7 days.").assertExists()
-        compose.onNodeWithTag("network_activity_retention_count").assertExists()
-        compose.onNodeWithText("Up to 300 entries are kept.").assertExists()
     }
 
     @Test

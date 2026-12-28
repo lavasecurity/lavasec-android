@@ -658,7 +658,6 @@
     <string name="network_activity_stays_local">Stays on this device</string>
     <string name="network_activity_privacy_detail">A local log of connection and protection events on this device. It\'s sent to us only if you attach it to a bug report.</string>
     <string name="network_activity_retention">Kept on this device for 7 days.</string>
-    <string name="network_activity_retention_count">Up to %1$s entries are kept.</string>
     <string name="network_activity_empty">No network activity yet</string>
     <string name="network_activity_disabled_detail">Saved network activity entries will be cleared and new network activity entries will not be saved.</string>
     <string name="network_activity_clear_title">Clear local network activity?</string>

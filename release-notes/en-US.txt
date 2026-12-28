@@ -1,1 +1,1 @@
-Fixes optimized-build startup crashes caused by missing screen colors and a navigation layout callback. Restores the orange Lava launcher icon. Includes the iOS 2.2 shared flows. Signed account, purchase, passkey and cloud-service journeys remain under qualification. This is an internal testing release.
+Lava 2.3.1 saves encrypted backups to a file you choose. Keep the recovery phrase separately. On supported Play devices you can also add a passkey. You can still import earlier Android files. If protection needs to reconnect, you can now turn it off from the same screen.

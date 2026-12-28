@@ -50,17 +50,17 @@ class ProtectionPresentationTest {
             Case(
                 ProtectionState.Starting(StartOrigin.VisibleUser, 1),
                 GuardLifecycleUi.STARTING,
-                null,
+                GuardPrimaryAction.TurnOff,
             ),
             Case(
                 ProtectionState.AwaitingNetwork(StartOrigin.VisibleUser, 1),
                 GuardLifecycleUi.AWAITING_NETWORK,
-                null,
+                GuardPrimaryAction.TurnOff,
             ),
             Case(
                 ProtectionState.Reconnecting(StartOrigin.VisibleUser, 1),
                 GuardLifecycleUi.RECONNECTING,
-                null,
+                GuardPrimaryAction.TurnOff,
             ),
             Case(
                 ProtectionState.Protected(identity, VpnOwnership.User),
@@ -97,7 +97,7 @@ class ProtectionPresentationTest {
             FailureCase(ProtectionFailure.EstablishmentFailed, GuardPrimaryAction.Reconnect),
             FailureCase(ProtectionFailure.PersistenceUnavailable, GuardPrimaryAction.Reconnect),
             FailureCase(ProtectionFailure.DependencyUnavailable, GuardPrimaryAction.Reconnect),
-            FailureCase(ProtectionFailure.NetworkUnavailable, null),
+            FailureCase(ProtectionFailure.NetworkUnavailable, GuardPrimaryAction.TurnOff),
             FailureCase(ProtectionFailure.TunnelEnded, GuardPrimaryAction.Reconnect),
             FailureCase(ProtectionFailure.TunnelReadFailed, GuardPrimaryAction.Reconnect),
         )
@@ -109,6 +109,20 @@ class ProtectionPresentationTest {
             )
 
             assertEquals(expected.failure.toString(), expected.action, actual.primaryAction)
+        }
+    }
+
+    @Test
+    fun `only Reconnect offers a second control and it always ends protection`() {
+        val repair = GuardProtectionHealthUi.from(
+            ProtectionState.Failed(ProtectionFailure.TunnelEnded), nowEpochMillis = 0L)
+        assertTrue(repair.offers(GuardPrimaryAction.Reconnect))
+        assertTrue(repair.offers(GuardPrimaryAction.TurnOff))
+        assertFalse(repair.offers(GuardPrimaryAction.TurnOn))
+        for (state in listOf(ProtectionState.Off, ProtectionState.Paused(1), ProtectionState.Stopping,
+            ProtectionState.Failed(ProtectionFailure.Revoked))) {
+            assertFalse(state.toString(), GuardProtectionHealthUi.from(state, nowEpochMillis = 0L)
+                .offers(GuardPrimaryAction.TurnOff))
         }
     }
 
@@ -267,16 +281,16 @@ class ProtectionPresentationTest {
                 GuardConnectivityUi.DEVICE_DNS_FALLBACK,
                 GuardPrimaryAction.TurnOff,
             ),
-            HealthCase(ProtectionHealthSeverity.RECOVERING, GuardConnectivityUi.RECOVERING, null),
+            HealthCase(ProtectionHealthSeverity.RECOVERING, GuardConnectivityUi.RECOVERING, GuardPrimaryAction.TurnOff),
             HealthCase(
                 ProtectionHealthSeverity.DNS_SLOW,
                 GuardConnectivityUi.DNS_SLOW,
-                GuardPrimaryAction.Reconnect,
+                GuardPrimaryAction.TurnOff,
             ),
             HealthCase(
                 ProtectionHealthSeverity.NETWORK_UNAVAILABLE,
                 GuardConnectivityUi.NETWORK_UNAVAILABLE,
-                null,
+                GuardPrimaryAction.TurnOff,
             ),
             HealthCase(
                 ProtectionHealthSeverity.NEEDS_RECONNECT,
@@ -326,21 +340,22 @@ class ProtectionPresentationTest {
     }
 
     @Test
-    fun `transient states expose no executable action`() {
-        val transientStates = listOf(
+    fun `a transition can be turned off until a stop already runs`() {
+        val transitions = listOf(
             ProtectionState.Starting(StartOrigin.VisibleUser, 1),
             ProtectionState.AwaitingNetwork(StartOrigin.VisibleUser, 1),
             ProtectionState.Reconnecting(StartOrigin.VisibleUser, 1),
-            ProtectionState.Stopping,
             ProtectionState.Failed(ProtectionFailure.NetworkUnavailable),
         )
 
-        transientStates.forEach { state ->
-            assertNull(
+        transitions.forEach { state ->
+            assertEquals(
                 state.toString(),
+                GuardPrimaryAction.TurnOff,
                 GuardProtectionHealthUi.from(state, nowEpochMillis = 0L).primaryAction,
             )
         }
+        assertNull(GuardProtectionHealthUi.from(ProtectionState.Stopping, nowEpochMillis = 0L).primaryAction)
     }
 
     private data class Case(

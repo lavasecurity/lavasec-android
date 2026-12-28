@@ -125,7 +125,7 @@ def main() -> None:
                     if {"Guard", "Settings"} <= text:
                         x, y = tap_point(nodes, "Settings")
                         adb("shell", "input", "tap", str(x), str(y))
-                        if "account & backup" not in {value.casefold() for value in labels(capture(f"interaction-{attempt}"))}:
+                        if "local backup" not in {value.casefold() for value in labels(capture(f"interaction-{attempt}"))}:
                             raise ValueError("the rendered Settings action did not open Settings")
                         observed.append("Guard -> Settings")
                         break

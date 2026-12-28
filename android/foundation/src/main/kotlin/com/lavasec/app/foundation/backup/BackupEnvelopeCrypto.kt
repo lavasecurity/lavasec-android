@@ -90,6 +90,7 @@ object BackupEnvelopeCrypto {
         serverRecoveryShare: String? = null,
         iterations: Int = DEFAULT_ITERATIONS,
         passkey: BackupPasskeyMaterial? = null,
+        portable: Boolean = false,
     ): BackupEnvelope {
         require(payload.size in 1..MAX_CIPHERTEXT_BYTES - 28)
         require((secrets.isNotEmpty() || passkey != null) && secrets.size <= kinds.size && secrets.keys.all { it in kinds })
@@ -98,7 +99,6 @@ object BackupEnvelopeCrypto {
         require(iterations in 1..MAX_ITERATIONS)
         val key = randomBytes(32)
         try {
-            val ciphertext = encrypt(payload, key)
             val slots = secrets.map { (kind, secret) ->
                 val salt = randomBytes(16)
                 val wrapping = derive(secret, salt, iterations)
@@ -115,9 +115,13 @@ object BackupEnvelopeCrypto {
                     } finally { wrapping.fill(0) }
                 }
             }
-            return BackupEnvelope(payloadCiphertext = encoder.encodeToString(ciphertext), keySlots = allSlots.toList(),
-                ciphertextByteSize = ciphertext.size, createdAtEpochSeconds = createdAtEpochSeconds,
-                serverRecoveryShare = serverRecoveryShare)
+            val header = BackupEnvelope(
+                envelopeVersion = if (portable) PortableBackupFile.VERSION else 1,
+                payloadCiphertext = "", keySlots = allSlots.toList(), ciphertextByteSize = payload.size + 28,
+                createdAtEpochSeconds = createdAtEpochSeconds, serverRecoveryShare = serverRecoveryShare,
+            )
+            val ciphertext = encrypt(payload, key, if (portable) PortableBackupFile.header(header) else null)
+            return header.copy(payloadCiphertext = encoder.encodeToString(ciphertext))
         } finally { key.fill(0) }
     }
 
@@ -137,9 +141,9 @@ object BackupEnvelopeCrypto {
      * payload ciphertext afterwards means the envelope itself is damaged. Envelope metadata that
      * cannot be validated is damage, not a wrong secret.
      */
-    fun unlockOutcome(envelope: BackupEnvelope, kind: String, secret: CharArray): BackupUnlockOutcome {
+    fun unlockOutcome(envelope: BackupEnvelope, kind: String, secret: CharArray, portable: Boolean = false): BackupUnlockOutcome {
         try {
-            validate(envelope)
+            validate(envelope, portable)
         } catch (_: IllegalArgumentException) {
             return BackupUnlockOutcome.CorruptPayload
         }
@@ -161,7 +165,7 @@ object BackupEnvelopeCrypto {
             try {
                 require(key.size == 32)
                 return BackupUnlockOutcome.Unlocked(
-                    decrypt(decode(envelope.payloadCiphertext, MAX_CIPHERTEXT_BYTES), key),
+                    decrypt(decode(envelope.payloadCiphertext, MAX_CIPHERTEXT_BYTES), key, aad(envelope)),
                 )
             } catch (_: Exception) {
                 return BackupUnlockOutcome.CorruptPayload
@@ -173,8 +177,8 @@ object BackupEnvelopeCrypto {
         }
     }
 
-    fun unlockWithPasskeyPrf(envelope: BackupEnvelope, prfOutput: ByteArray): ByteArray {
-        validate(envelope)
+    fun unlockWithPasskeyPrf(envelope: BackupEnvelope, prfOutput: ByteArray, portable: Boolean = false): ByteArray {
+        validate(envelope, portable)
         require(prfOutput.size == 32)
         val slot = envelope.keySlots.singleOrNull { it.kind == "passkey" } ?: error("Backup passkey unavailable")
         require(slot.kdf == HKDF && slot.iterations == 0)
@@ -244,8 +248,12 @@ object BackupEnvelopeCrypto {
         } finally { input.fill(0) }
     }
 
-    fun validate(envelope: BackupEnvelope) {
-        require(envelope.schemaVersion == 1 && envelope.envelopeVersion == 1 && envelope.cipher == "AES-256-GCM")
+    private fun aad(envelope: BackupEnvelope) =
+        if (envelope.envelopeVersion == PortableBackupFile.VERSION) PortableBackupFile.header(envelope) else null
+
+    fun validate(envelope: BackupEnvelope, portable: Boolean = false) {
+        require(envelope.envelopeVersion == 1 || (portable && envelope.envelopeVersion == PortableBackupFile.VERSION))
+        require(envelope.schemaVersion == 1 && envelope.cipher == "AES-256-GCM")
         require(envelope.ciphertextByteSize in 29..MAX_CIPHERTEXT_BYTES)
         require(decode(envelope.payloadCiphertext, MAX_CIPHERTEXT_BYTES).size == envelope.ciphertextByteSize)
         require(envelope.keySlots.size in 1..8)
@@ -265,7 +273,7 @@ object BackupEnvelopeCrypto {
         val key = decrypt(decode(slot.wrappedKey, 60), wrapping)
         try {
             require(key.size == 32)
-            return decrypt(decode(envelope.payloadCiphertext, MAX_CIPHERTEXT_BYTES), key)
+            return decrypt(decode(envelope.payloadCiphertext, MAX_CIPHERTEXT_BYTES), key, aad(envelope))
         } finally { key.fill(0) }
     }
 
@@ -286,17 +294,19 @@ object BackupEnvelopeCrypto {
         } finally { extracted.fill(0) }
     }
 
-    private fun encrypt(plaintext: ByteArray, key: ByteArray): ByteArray {
+    private fun encrypt(plaintext: ByteArray, key: ByteArray, aad: ByteArray? = null): ByteArray {
         val nonce = randomBytes(12)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, nonce))
+        if (aad != null) cipher.updateAAD(aad)
         return nonce + cipher.doFinal(plaintext)
     }
 
-    private fun decrypt(combined: ByteArray, key: ByteArray): ByteArray {
+    private fun decrypt(combined: ByteArray, key: ByteArray, aad: ByteArray? = null): ByteArray {
         require(combined.size >= 28)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, combined.copyOfRange(0, 12)))
+        if (aad != null) cipher.updateAAD(aad)
         return cipher.doFinal(combined, 12, combined.size - 12)
     }
 

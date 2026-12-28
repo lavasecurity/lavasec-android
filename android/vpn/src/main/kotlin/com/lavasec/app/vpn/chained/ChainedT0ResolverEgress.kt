@@ -18,6 +18,7 @@ import com.lavasec.app.vpn.DnsFallbackResponse
 import com.lavasec.app.vpn.DnsPortalTierFallback
 import com.lavasec.app.vpn.ResolverReplyBoundary
 import kotlin.coroutines.cancellation.CancellationException
+import com.lavasec.app.foundation.dns.ResolverDiscoveryLookup
 
 /**
  * The T0 client-DNS egress: answers intercepted client DNS queries through the WireGuard session to
@@ -120,6 +121,12 @@ internal class ChainedT0ResolverEgress(
             // Fail closed with a response whenever the query is formable enough to answer; a
             // truly truncated datagram has no question to echo and is dropped.
             writeClientResponse(policy.malformedResponse(query))
+            return
+        }
+
+        // Answered before the pause and the filter, which decide only what may be forwarded.
+        ResolverDiscoveryLookup.answer(query.payload, question)?.let { answer ->
+            writeClientResponse(policy.localResponse(query, answer))
             return
         }
 

@@ -333,45 +333,7 @@ class AndroidReactNativeContractTest(unittest.TestCase):
         self.assertEqual({".MainActivity", ".reactnative.LavaReactActivity"}, set(hosts))
         play_manifest = self.read(ROOT / "android/app/src/play/AndroidManifest.xml")
         play_activities = ET.fromstring(play_manifest).find("application").findall("activity")
-        play_hosts = {item.get(ns + "name"): item for item in play_activities}
-        self.assertEqual(2, len(play_activities))
-        self.assertEqual({
-            ".account.AppleOAuthBrowserActivity",
-            ".account.AppleOAuthCallbackActivity",
-        }, set(play_hosts))
-        # FOSS inherits only the shared foreground hosts; OAuth entry points belong to Play.
-        self.assertTrue(set(hosts).isdisjoint(play_hosts))
-        hosts.update(play_hosts)
-        browser = hosts[".account.AppleOAuthBrowserActivity"]
-        self.assertEqual({
-            ns + "name": ".account.AppleOAuthBrowserActivity",
-            ns + "exported": "false",
-            ns + "excludeFromRecents": "true",
-            ns + "theme": "@android:style/Theme.Translucent.NoTitleBar",
-        }, browser.attrib)
-        self.assertEqual(0, len(browser))
-        callback = hosts[".account.AppleOAuthCallbackActivity"]
-        self.assertEqual({
-            ns + "name": ".account.AppleOAuthCallbackActivity",
-            ns + "exported": "true",
-            ns + "excludeFromRecents": "true",
-            ns + "noHistory": "true",
-            ns + "theme": "@android:style/Theme.Translucent.NoTitleBar",
-        }, callback.attrib)
-        self.assertEqual(1, len(callback))
-        self.assertEqual("intent-filter", callback[0].tag)
-        self.assertEqual({}, callback[0].attrib)
-        self.assertEqual([
-            ("action", {ns + "name": "android.intent.action.VIEW"}),
-            ("category", {ns + "name": "android.intent.category.DEFAULT"}),
-            ("category", {ns + "name": "android.intent.category.BROWSABLE"}),
-            ("data", {
-                ns + "scheme": "${applicationId}.auth",
-                ns + "host": "oauth",
-                ns + "pathPrefix": "/apple/",
-            }),
-        ], [(item.tag, item.attrib) for item in callback[0]])
-        self.assertTrue(all(len(item) == 0 for item in callback[0]))
+        self.assertEqual([], play_activities)
         react = hosts[".reactnative.LavaReactActivity"]
         self.assertEqual("true", react.get(ns + "exported"))
         self.assertEqual("@style/Theme.AppCompat.DayNight.NoActionBar", react.get(ns + "theme"))

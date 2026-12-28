@@ -104,7 +104,6 @@ internal class ProductionApplicationGraphFactory(
     private val dnsLeakCanaryOwner by lazy {
         if (BuildConfig.DEBUG) com.lavasec.app.data.CredentialDnsLeakCanaryOwner(applicationContext) else null
     }
-    private val accountBackend by lazy { com.lavasec.app.account.AccountBackend(applicationContext) }
     private val appServices by lazy { com.lavasec.app.backend.NativeApplicationServices(applicationContext) }
     private val plusBackend by lazy { NativePlusBackend(applicationContext, appStarted, appServices.primary) }
     // Created only after credential unlock, shared across RN/native screens and graph rotations.
@@ -188,7 +187,17 @@ internal class ProductionApplicationGraphFactory(
             "credential graph cannot be created before user unlock"
         }
 
-        if (com.lavasec.app.edition.AppEdition.current.accounts) accountBackend.sessions.initialize()
+        // Only the obsolete login store is retired. Never load a session or touch backup keys,
+        // encrypted snapshots or Play receipts. A failed cleanup retries on the next graph.
+        if (!com.lavasec.app.edition.AppEdition.current.isFoss) {
+            try {
+                com.lavasec.app.account.AndroidAccountSessionStore(applicationContext).retireLegacySession()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Login is disabled even if the credential store cannot be opened.
+            }
+        }
         plusBackend.entitlement.initialize()
         return com.lavasec.app.data.CatalogInstallationGate.withStableCatalog {
             createCredentialFromInstalledCatalog(generation)
@@ -373,7 +382,6 @@ internal class ProductionApplicationGraphFactory(
             filterAuthority = filterAuthority,
             appStarted = appStarted,
             chainedComposition = createChainedComposition(),
-            accountBackend = if (com.lavasec.app.edition.AppEdition.current.accounts) accountBackend else null,
             plusBackend = plusBackend,
             reportService = appServices.reports,
             processSecurity = securityOwner,

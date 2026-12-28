@@ -1,0 +1,352 @@
+{
+  "$contract": "lava-recovery-decide-scenarios",
+  "version": "1.0.0",
+  "topic": "resolver-severity",
+  "scenarios": [
+    {
+      "id": "resolver-severity.sustained-probe-failure",
+      "why": "Three failed probes of the selected resolver are sustained.",
+      "evidence": {"health": {"lastProbeAt": -5, "lastProbeSucceeded": false, "consecutiveProbeFailureCount": 3, "lastFailureReason": "timeout"}},
+      "inputs": {"repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "waitForUpstream", "owner": "network", "severity": "recovering", "service": "uncovered-none", "action": "turnOff"}
+    },
+    {
+      "id": "resolver-severity.two-failed-probes",
+      "why": "Two failed probes are not.",
+      "evidence": {"health": {"lastProbeAt": -5, "lastProbeSucceeded": false, "consecutiveProbeFailureCount": 2, "lastFailureReason": "timeout"}},
+      "inputs": {"repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "uncovered-none", "action": "turnOff"}
+    },
+    {
+      "id": "resolver-severity.probe-before-network-change",
+      "why": "A probe from the previous network says nothing about this one.",
+      "evidence": {"health": {"lastProbeAt": -5, "lastProbeSucceeded": false, "consecutiveProbeFailureCount": 3, "lastFailureReason": "timeout", "lastNetworkChangeAt": -1}},
+      "inputs": {"repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "uncovered-none", "action": "turnOff"}
+    },
+    {
+      "id": "resolver-severity.probe-before-resolver-change",
+      "why": "A probe of the previous resolver says nothing about this one.",
+      "evidence": {"health": {"lastProbeAt": -5, "lastProbeSucceeded": false, "consecutiveProbeFailureCount": 3, "lastFailureReason": "timeout", "lastResolverIdentityChangeAt": -1}},
+      "inputs": {"repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "uncovered-none", "action": "turnOff"}
+    },
+    {
+      "id": "resolver-severity.probe-before-session",
+      "why": "A probe older than the session is ignored.",
+      "evidence": {"health": {"lastProbeAt": -5, "lastProbeSucceeded": false, "consecutiveProbeFailureCount": 3, "lastFailureReason": "timeout", "startedAt": -1}},
+      "inputs": {"repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "uncovered-none", "action": "turnOff"}
+    },
+    {
+      "id": "resolver-severity.primary-answered-after-probe",
+      "why": "The selected resolver answered a client after the failed probe.",
+      "evidence": {"health": {"lastProbeAt": -5, "lastProbeSucceeded": false, "consecutiveProbeFailureCount": 3, "lastFailureReason": "timeout", "lastPrimaryUpstreamSuccessAt": -1}},
+      "inputs": {"repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "uncovered-none", "action": "turnOff"}
+    },
+    {
+      "id": "resolver-severity.probe-succeeded",
+      "why": "A successful probe clears the failure.",
+      "evidence": {"health": {"lastProbeAt": -5, "lastProbeSucceeded": true, "consecutiveProbeFailureCount": 3, "lastFailureReason": "timeout"}},
+      "inputs": {"repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "uncovered-none", "action": "turnOff"}
+    },
+    {
+      "id": "resolver-severity.probe-http-error",
+      "why": "An HTTP error on the probe is the server answering, so three of them are not a sustained failure. Compare sustained-probe-failure.",
+      "evidence": {"health": {"lastProbeAt": -5, "lastProbeSucceeded": false, "consecutiveProbeFailureCount": 3, "lastFailureReason": "timeout", "lastProbeFailureReason": "http-status-failure"}},
+      "inputs": {"repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "uncovered-none", "action": "turnOff"}
+    },
+    {
+      "id": "resolver-severity.probe-unknown-reason",
+      "why": "A reason outside the closed list is not evidence of a wedge.",
+      "evidence": {"health": {"lastProbeAt": -5, "lastProbeSucceeded": false, "consecutiveProbeFailureCount": 3, "lastFailureReason": "timeout", "lastProbeFailureReason": "canceled"}},
+      "inputs": {"repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "uncovered-none", "action": "turnOff"}
+    },
+    {
+      "id": "resolver-severity.encrypted-fallback-covers",
+      "why": "The encrypted fallback carries clients, so the stale primary is not escalated.",
+      "evidence": {"health": {"lastProbeAt": -5, "lastProbeSucceeded": false, "consecutiveProbeFailureCount": 3, "lastFailureReason": "timeout", "lastEncryptedFallbackSuccessAt": -1}},
+      "inputs": {"repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "uncovered-none", "action": "turnOff"}
+    },
+    {
+      "id": "resolver-severity.encrypted-fallback-from-old-network",
+      "why": "Coverage from the previous network does not count.",
+      "evidence": {"health": {"lastProbeAt": -5, "lastProbeSucceeded": false, "consecutiveProbeFailureCount": 3, "lastFailureReason": "timeout", "lastEncryptedFallbackSuccessAt": -20, "lastNetworkChangeAt": -10}},
+      "inputs": {"repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "waitForUpstream", "owner": "network", "severity": "recovering", "service": "uncovered-none", "action": "turnOff"}
+    },
+    {
+      "id": "resolver-severity.encrypted-fallback-future-dated",
+      "why": "A clock that stepped back cannot create coverage.",
+      "evidence": {"health": {"lastProbeAt": -5, "lastProbeSucceeded": false, "consecutiveProbeFailureCount": 3, "lastFailureReason": "timeout", "lastEncryptedFallbackSuccessAt": 10}},
+      "inputs": {"repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "waitForUpstream", "owner": "network", "severity": "recovering", "service": "uncovered-none", "action": "turnOff"}
+    },
+    {
+      "id": "resolver-severity.one-rejection-ends-coverage",
+      "why": "A resolver that is reachable but refuses is never masked by the fallback.",
+      "evidence": {"health": {"lastProbeAt": -5, "lastProbeSucceeded": false, "consecutiveProbeFailureCount": 3, "lastFailureReason": "timeout", "lastEncryptedFallbackSuccessAt": -1, "consecutiveRejectedProbeCount": 1}},
+      "inputs": {"repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "waitForUpstream", "owner": "network", "severity": "recovering", "service": "uncovered-none", "action": "turnOff"}
+    },
+    {
+      "id": "resolver-severity.sustained-rejection",
+      "why": "Three rejections escalate even when the generic streak was reset.",
+      "evidence": {"health": {"lastProbeAt": -5, "lastProbeSucceeded": false, "consecutiveProbeFailureCount": 1, "lastFailureReason": "receive-failed", "consecutiveRejectedProbeCount": 3}},
+      "inputs": {"repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "restart-wedge", "owner": "lava", "severity": "recovering", "service": "uncovered-none", "action": "turnOff", "budget": {"remaining": 2}}
+    },
+    {
+      "id": "resolver-severity.two-rejections",
+      "why": "Two rejections do not.",
+      "evidence": {"health": {"lastProbeAt": -5, "lastProbeSucceeded": false, "consecutiveProbeFailureCount": 1, "lastFailureReason": "receive-failed", "consecutiveRejectedProbeCount": 2}},
+      "inputs": {"repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "uncovered-none", "action": "turnOff"}
+    },
+    {
+      "id": "resolver-severity.device-fallback-active-without-reason",
+      "why": "Device DNS fallback already covers the failed probe.",
+      "evidence": {"health": {"lastProbeAt": -5, "lastProbeSucceeded": false, "consecutiveProbeFailureCount": 3, "deviceDNSFallbackModeActive": true, "lastDeviceDNSFallbackActivatedAt": -1}},
+      "inputs": {"repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "uncovered-none", "action": "turnOff"}
+    },
+    {
+      "id": "resolver-severity.device-fallback-after-probe",
+      "why": "Fallback that started after the probe covers it.",
+      "evidence": {"health": {"lastProbeAt": -5, "lastProbeSucceeded": false, "consecutiveProbeFailureCount": 3, "lastFailureReason": "timeout", "deviceDNSFallbackModeActive": true, "lastDeviceDNSFallbackActivatedAt": -1}},
+      "inputs": {"repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "uncovered-none", "action": "turnOff"}
+    },
+    {
+      "id": "resolver-severity.device-fallback-before-probe",
+      "why": "A probe that failed while the fallback was already on is not covered by it.",
+      "evidence": {"health": {"lastProbeAt": -5, "lastProbeSucceeded": false, "consecutiveProbeFailureCount": 3, "lastFailureReason": "timeout", "deviceDNSFallbackModeActive": true, "lastDeviceDNSFallbackActivatedAt": -9}},
+      "inputs": {"repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "waitForUpstream", "owner": "network", "severity": "recovering", "service": "uncovered-none", "action": "turnOff"}
+    },
+    {
+      "id": "resolver-severity.forwarding-failure-then-success",
+      "why": "A success at or after the last failure ends the streak.",
+      "evidence": {"health": {"lastFailureReason": "receive-failed", "consecutiveUpstreamFailureCount": 3, "lastUpstreamFailureAt": -1, "lastUpstreamSuccessAt": -1}},
+      "inputs": {"repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "uncovered-none", "action": "turnOff"}
+    },
+    {
+      "id": "resolver-severity.forwarding-failure-before-network-change",
+      "why": "Failures from the previous network do not count.",
+      "evidence": {"health": {"lastFailureReason": "receive-failed", "consecutiveUpstreamFailureCount": 3, "lastUpstreamFailureAt": -1, "lastNetworkChangeAt": 0}},
+      "inputs": {"repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "uncovered-none", "action": "turnOff"}
+    },
+    {
+      "id": "resolver-severity.forwarding-failure-on-this-network",
+      "why": "Failures since the network change do count.",
+      "evidence": {"health": {"lastFailureReason": "receive-failed", "consecutiveUpstreamFailureCount": 3, "lastUpstreamFailureAt": -1, "lastNetworkChangeAt": -1}},
+      "inputs": {"repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "restart-wedge", "owner": "lava", "severity": "recovering", "service": "uncovered-none", "action": "turnOff", "budget": {"remaining": 2}}
+    },
+    {
+      "id": "resolver-severity.forwarding-failure-undated-never-succeeded",
+      "why": "Without dates, failures count only if nothing ever succeeded.",
+      "evidence": {"health": {"lastFailureReason": "receive-failed", "consecutiveUpstreamFailureCount": 3, "upstreamFailureCount": 3}},
+      "inputs": {"repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "restart-wedge", "owner": "lava", "severity": "recovering", "service": "uncovered-none", "action": "turnOff", "budget": {"remaining": 2}}
+    },
+    {
+      "id": "resolver-severity.forwarding-failure-undated-some-success",
+      "why": "Without dates, an earlier success leaves the question open.",
+      "evidence": {"health": {"lastFailureReason": "receive-failed", "consecutiveUpstreamFailureCount": 3, "upstreamFailureCount": 3, "upstreamSuccessCount": 1}},
+      "inputs": {"repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "uncovered-none", "action": "turnOff"}
+    },
+    {
+      "id": "resolver-severity.forwarding-failure-unknown-reason",
+      "why": "A reason outside the closed list never escalates.",
+      "evidence": {"health": {"lastFailureReason": "canceled", "consecutiveUpstreamFailureCount": 3, "lastUpstreamFailureAt": -1}},
+      "inputs": {"repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "uncovered-none", "action": "turnOff"}
+    },
+    {
+      "id": "resolver-severity.slow-just-under-limit",
+      "why": "2,499 ms is not slow.",
+      "evidence": {"health": {"consecutiveSlowResponseCount": 3, "lastResponseMilliseconds": 2499, "lastSlowResponseAt": -5, "lastUpstreamSuccessAt": -5}},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "fixed"}
+      ],
+      "expect": {"step": "none", "severity": "healthy", "service": "served-tierOne", "resolverKind": "fixed", "action": "turnOff"}
+    },
+    {
+      "id": "resolver-severity.slow-undated",
+      "why": "A slow streak without a date is ignored.",
+      "evidence": {"health": {"consecutiveSlowResponseCount": 3, "lastResponseMilliseconds": 2500, "lastUpstreamSuccessAt": -5}},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "fixed"}
+      ],
+      "expect": {"step": "none", "severity": "healthy", "service": "served-tierOne", "resolverKind": "fixed", "action": "turnOff"}
+    },
+    {
+      "id": "resolver-severity.slow-newer-than-last-success",
+      "why": "A slow time after the last success is inconsistent, so it is ignored.",
+      "evidence": {"health": {"consecutiveSlowResponseCount": 3, "lastResponseMilliseconds": 2500, "lastSlowResponseAt": -5, "lastUpstreamSuccessAt": -6}},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "fixed"}
+      ],
+      "expect": {"step": "none", "severity": "healthy", "service": "served-tierOne", "resolverKind": "fixed", "action": "turnOff"}
+    },
+    {
+      "id": "resolver-severity.slow-then-failure",
+      "why": "A later failure replaces the slow diagnosis.",
+      "evidence": {"health": {"consecutiveSlowResponseCount": 3, "lastResponseMilliseconds": 2500, "lastSlowResponseAt": -5, "lastUpstreamSuccessAt": -5, "lastUpstreamFailureAt": -1}},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "fixed"}
+      ],
+      "expect": {"step": "none", "severity": "healthy", "service": "served-tierOne", "resolverKind": "fixed", "action": "turnOff"}
+    },
+    {
+      "id": "resolver-severity.slow-before-network-change",
+      "why": "Slow answers on the previous network do not count.",
+      "evidence": {"health": {"consecutiveSlowResponseCount": 3, "lastResponseMilliseconds": 2500, "lastSlowResponseAt": -5, "lastUpstreamSuccessAt": -5, "lastNetworkChangeAt": -1}},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "fixed"}
+      ],
+      "expect": {"step": "none", "severity": "healthy", "service": "served-tierOne", "resolverKind": "fixed", "action": "turnOff"}
+    },
+    {
+      "id": "resolver-severity.slow-on-this-network",
+      "why": "Slow answers since the network change do.",
+      "evidence": {"health": {"consecutiveSlowResponseCount": 3, "lastResponseMilliseconds": 2500, "lastSlowResponseAt": -5, "lastUpstreamSuccessAt": -5, "lastNetworkChangeAt": -6}},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "fixed"}
+      ],
+      "expect": {"step": "none", "severity": "dns-slow", "service": "served-tierOne", "resolverKind": "fixed", "action": "turnOff"}
+    },
+    {
+      "id": "resolver-severity.slow-hidden-by-device-fallback",
+      "why": "The active Device DNS fallback is the raw diagnosis, so slowness is not reported.",
+      "evidence": {"health": {"consecutiveSlowResponseCount": 3, "lastResponseMilliseconds": 2500, "lastSlowResponseAt": -5, "lastUpstreamSuccessAt": -5, "deviceDNSFallbackModeActive": true, "lastDeviceDNSFallbackActivatedAt": -3}},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "fixed"}
+      ],
+      "expect": {"step": "none", "severity": "healthy", "service": "served-tierOne", "resolverKind": "fixed", "action": "turnOff"}
+    },
+    {
+      "id": "resolver-severity.slow-with-old-device-fallback",
+      "why": "A fallback from the previous network no longer hides slowness.",
+      "evidence": {"health": {"consecutiveSlowResponseCount": 3, "lastResponseMilliseconds": 2500, "lastSlowResponseAt": -5, "lastUpstreamSuccessAt": -5, "deviceDNSFallbackModeActive": true, "lastDeviceDNSFallbackActivatedAt": -9, "lastNetworkChangeAt": -6}},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "fixed"}
+      ],
+      "expect": {"step": "none", "severity": "dns-slow", "service": "served-tierOne", "resolverKind": "fixed", "action": "turnOff"}
+    },
+    {
+      "id": "resolver-severity.slow-with-undated-device-fallback",
+      "why": "A fallback with no start time hides nothing.",
+      "evidence": {"health": {"consecutiveSlowResponseCount": 3, "lastResponseMilliseconds": 2500, "lastSlowResponseAt": -5, "lastUpstreamSuccessAt": -5, "deviceDNSFallbackModeActive": true}},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "fixed"}
+      ],
+      "expect": {"step": "none", "severity": "dns-slow", "service": "served-tierOne", "resolverKind": "fixed", "action": "turnOff"}
+    }
+  ]
+}

@@ -31,8 +31,8 @@ material, private keys, and references to private Lava Security repositories.
 
 The public shell must be clean and match reviewed canonical administration bytes.
 The source commit also carries byte-reviewed public README, ignore and Dependabot
-templates. The exporter accepts either the legacy shell or the reviewed upgraded
-shell and always emits the source-reviewed templates. This permits repeat promotion
+templates. The exporter accepts either the legacy shell or any template version
+already merged to `main`, and always emits the current source-reviewed templates. This permits repeat promotion
 without requiring an unreviewed manual shell edit. License, contributing, security
 and issue policy files continue to come from the exact canonical shell.
 

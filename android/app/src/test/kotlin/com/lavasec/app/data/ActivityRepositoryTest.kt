@@ -68,6 +68,31 @@ class ActivityRepositoryTest {
     }
 
     @Test
+    fun `chart buckets use count evidence without domain history and respect count deletion`() {
+        val logging = LoggingSettings(keepCounts = true, keepHistory = false)
+        repository.applyLoggingPolicy(logging)
+        repository.record(event(1, "2026-07-19T09:15:00Z", "allow.example", FilterAction.ALLOW), logging)
+        repository.record(event(2, "2026-07-19T11:15:00Z", "block.example", FilterAction.BLOCK), logging)
+        repository.recordProtectionState(true, Instant.parse("2026-07-19T07:00:00Z").toEpochMilli())
+        repository.recordProtectionState(false, Instant.parse("2026-07-19T08:00:00Z").toEpochMilli())
+        val day = LocalDate.of(2026, 7, 19)
+        fun read() = repository.productSummarySnapshot(ActivityDateRange(day, day), FilterAction.BLOCK,
+            "", 10, now.toEpochMilli()).summary
+        val summary = read()
+        assertEquals(1L, summary.buckets.single { !it.hourly }.allowed)
+        val hours = summary.buckets.filter { it.hourly }
+        assertEquals(24, hours.size)
+        assertTrue(hours[7].available)
+        assertFalse(hours[7].partial)
+        assertEquals(0L, hours[7].allowed)
+        assertEquals(1L, hours[9].allowed)
+        assertEquals(1L, hours[11].blocked)
+        assertFalse(hours[13].available)
+        repository.applyLoggingPolicy(logging.copy(keepCounts = false))
+        assertTrue(read().buckets.isEmpty())
+    }
+
+    @Test
     fun `credential writer publishes only committed revisions and never backfills opt out`() {
         val revisions = ActivityRevisionBus()
         val writer = CredentialActivityWriter(repository, revisions)

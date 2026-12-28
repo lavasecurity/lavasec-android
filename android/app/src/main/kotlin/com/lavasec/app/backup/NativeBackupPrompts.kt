@@ -261,10 +261,10 @@ internal suspend fun Activity.presentBackupRestoreMethod(
  * Explicit passkey consent: true opts in, false explicitly continues without a passkey, and null
  * cancels setup. The ceremony remains the authority on whether an authenticator PRF is produced.
  */
-internal suspend fun Activity.presentBackupPasskeyConsent(): Boolean? =
+internal suspend fun Activity.presentBackupPasskeyConsent(retireOnPause: Boolean = false): Boolean? =
     withContext(Dispatchers.Main.immediate) {
         if (isFinishing || isDestroyed) return@withContext null
-        withBackupPromptHost {
+        withBackupPromptHost(retireOnPause) {
             suspendCancellableCoroutine<Boolean?> { continuation ->
                 val dialog = AlertDialog.Builder(this@presentBackupPasskeyConsent)
                     .setTitle(R.string.backup_passkey_consent_title)

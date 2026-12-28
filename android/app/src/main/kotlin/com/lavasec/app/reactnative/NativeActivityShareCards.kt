@@ -39,9 +39,10 @@ internal class NativeActivityShareCards(private val newToken: () -> String = { U
         val first = start.format(format); val last = end.format(format)
         val token = newToken()
         val content = JSONObject().put("token", token).put("payload", PAYLOAD).put("moduleCount", modules)
-            .put("chart", "total").put("period", period).put("startLabel", first).put("endLabel", last)
+            .put("chart", command.chart).put("period", period).put("startLabel", first).put("endLabel", last)
             .put("dateLabel", if (first == last) first else "$first – $last")
             .put("allowed", summary.allowed).put("blocked", summary.blocked).put("uptime", summary.uptime)
+        if (command.chart != "total") content.put("buckets", summary.buckets)
         return Request(token, authority, policy, locale, zone, content).also { current = it }
     }
     @Synchronized

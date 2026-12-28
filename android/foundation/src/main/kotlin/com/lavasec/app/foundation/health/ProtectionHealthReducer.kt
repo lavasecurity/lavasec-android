@@ -236,7 +236,7 @@ object ProtectionHealthReducer {
                 current.copy(
                     networkAvailable = current.networkAvailable || fallbackSucceeded,
                     consecutiveResolverFailures = if (
-                        fallbackSucceeded
+                        fallbackSucceeded || evidence.primaryFailureReason == com.lavasec.app.foundation.dns.ResolverFailureReason.HTTP_STATUS
                     ) {
                         0
                     } else if (restartWorthy) {
@@ -344,11 +344,11 @@ object ProtectionHealthReducer {
         com.lavasec.app.foundation.dns.ResolverFailureReason.MISMATCH_LIMIT,
         com.lavasec.app.foundation.dns.ResolverFailureReason.INVALID_RESPONSE,
         com.lavasec.app.foundation.dns.ResolverFailureReason.OVERSIZED_RESPONSE,
-        com.lavasec.app.foundation.dns.ResolverFailureReason.HTTP_STATUS,
         com.lavasec.app.foundation.dns.ResolverFailureReason.HTTP_CONTENT_TYPE,
         com.lavasec.app.foundation.dns.ResolverFailureReason.TLS_FAILED,
         -> true
 
+        com.lavasec.app.foundation.dns.ResolverFailureReason.HTTP_STATUS,
         com.lavasec.app.foundation.dns.ResolverFailureReason.BACKED_OFF,
         com.lavasec.app.foundation.dns.ResolverFailureReason.CANCELLED,
         com.lavasec.app.foundation.dns.ResolverFailureReason.STALE_EPOCH,

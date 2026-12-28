@@ -212,6 +212,8 @@ export interface ProductSnapshot {
     /** Confirmed installed chained owner is still establishing; absent on older producers. */
     chainedEstablishing?: boolean;
     commandInFlight?: boolean;
+    /** The Guard state the running command was accepted on. Present only while a command runs. */
+    accepted?: {lifecycle: string; connectivity: string; action: GuardAction | null};
     connectivity: string;
     action: GuardAction | null;
     disabled: boolean;
@@ -745,7 +747,14 @@ export function parseProductSnapshot(payload: string): ProductSnapshot {
   str(v.protection.lifecycle); str(v.protection.connectivity);
   if(v.protection.chainedEstablishing!==undefined)bool(v.protection.chainedEstablishing);
   if(v.protection.commandInFlight!==undefined)bool(v.protection.commandInFlight);
-  if (v.protection.action !== null && !['turnOn', 'turnOff', 'resume', 'reconnect', 'settings'].includes(String(v.protection.action))) throw new TypeError('Invalid Guard action');
+  const guardAction=(value:unknown)=>{
+    if (value !== null && !['turnOn', 'turnOff', 'resume', 'reconnect', 'settings'].includes(String(value))) throw new TypeError('Invalid Guard action');
+  };
+  guardAction(v.protection.action);
+  if(v.protection.accepted!==undefined) {
+    record(v.protection.accepted);str(v.protection.accepted.lifecycle);str(v.protection.accepted.connectivity);
+    guardAction(v.protection.accepted.action);
+  }
   bool(v.protection.disabled); bool(v.protection.canPause);
   nullableNumber(v.protection.pauseUntil);
   nullableString(v.protection.message); nullableString(v.protection.error);

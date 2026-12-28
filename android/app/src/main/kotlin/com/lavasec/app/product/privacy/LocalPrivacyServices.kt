@@ -7,6 +7,7 @@ import com.lavasec.app.foundation.activity.ActivityDateRange
 import com.lavasec.app.foundation.activity.ActivityDateRangePolicy
 import com.lavasec.app.foundation.dns.DnsDecisionEvent
 import com.lavasec.app.product.EXPORT_PAGE_SIZE
+import com.lavasec.app.product.activity.NetworkActivityExport
 import com.lavasec.app.platform.LoggingSettings
 import java.io.OutputStreamWriter
 import java.time.Instant
@@ -62,7 +63,7 @@ class LocalActivityExportService(
     private val nowMillis: () -> Long = System::currentTimeMillis,
     private val zoneId: ZoneId = ZoneId.systemDefault(),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val networkActivityExport: (() -> ByteArray)? = null,
+    private val networkActivityExport: (() -> NetworkActivityExport)? = null,
     private val dnsFallbackHistoryExport: (() -> ByteArray)? = null,
 ) {
     suspend fun export(options: LocalActivityExportOptions): LocalExportResult {
@@ -91,7 +92,6 @@ class LocalActivityExportService(
         )
         val networkSnapshot = if (options.networkActivity) {
             checkNotNull(networkActivityExport) { "Network Activity export is unavailable" }.invoke()
-                .also { require(it.size <= 512 * 1024) }
         } else null
         val fallbackSnapshot = dnsFallbackHistoryExport?.invoke()?.also { require(it.size <= 128 * 1024) }
         var pending: PendingLocalExportArtifact? = null
@@ -131,7 +131,7 @@ class LocalActivityExportService(
             if (options.domainHistory) zip.writeDomainHistory(pinned)
             if (networkSnapshot != null) {
                 zip.putNextEntry(ZipEntry("network-activity.json"))
-                zip.write(networkSnapshot)
+                networkSnapshot.writeTo(zip)
                 zip.closeEntry()
             }
             if (fallbackSnapshot != null) {

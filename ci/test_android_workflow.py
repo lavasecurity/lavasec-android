@@ -103,7 +103,7 @@ class AndroidWorkflowContractTest(unittest.TestCase):
                             continue
                         self.assertEqual("android-release.yml", path.name)
                         self.assertEqual("runs-on: ubuntu-24.04", line.strip())
-                        for job in ("build", "sign_play", "sign_foss", "draft"):
+                        for job in ("build", "sign_foss", "publish_foss", "sign_play", "attach_play"):
                             self.assertIn("    if: ${{ github.repository == 'lavasecurity/lavasec-android' &&", _job(source, job))
                     else:
                         self.assertIn("ubicloud-standard-", line)

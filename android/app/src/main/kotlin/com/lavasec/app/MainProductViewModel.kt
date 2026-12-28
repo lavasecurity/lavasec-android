@@ -527,7 +527,7 @@ internal class MainProductViewModel(
         present: NativeSecurityPresenter = { _, _, _ -> },
     ): SettingsRoute? {
         val generation = expectedGeneration ?: owners.get()?.graphGeneration ?: return null
-        return (performGuardActionForGeneration(generation, action, present) as? ProtectionCommandResult.Completed)?.settings
+        return (performGuardActionForGeneration(generation, action, present = present) as? ProtectionCommandResult.Completed)?.settings
     }
 
     /** RN/native commands recheck the exact owner and rendered action after native authentication. */
@@ -538,14 +538,14 @@ internal class MainProductViewModel(
     ): ProtectionCommandResult {
         val current = owners.get() ?: return ProtectionCommandResult.Rejected
         val protection = current.protection ?: return ProtectionCommandResult.Rejected
-        if (current.graphGeneration != generation || protection.state.value.guard.primaryAction != action) {
+        if (current.graphGeneration != generation || !protection.state.value.guard.offers(action)) {
             return ProtectionCommandResult.Rejected
         }
         // Canonical LavaAppBridge: ordinary Resume is exempt, every other explicit action is fresh.
         if (action != GuardPrimaryAction.Resume &&
             !securityAuthorize(generation, ProtectedSurface.PROTECTION_CONTROL, fresh = true, present = present)
         ) return ProtectionCommandResult.Cancelled
-        if (owners.get() !== current || protection.state.value.guard.primaryAction != action) {
+        if (owners.get() !== current || !protection.state.value.guard.offers(action)) {
             return ProtectionCommandResult.Rejected
         }
         if (!protection.perform(action)) return ProtectionCommandResult.Rejected
@@ -2219,6 +2219,11 @@ internal class MainProductViewModel(
 
     suspend fun loadMoreNetworkActivity(): Boolean =
         owners.get()?.activity?.loadMoreNetwork() != null
+
+    /** True only when another page was read for [expectedGeneration] and will be published. */
+    internal suspend fun loadNextNetworkPage(expectedGeneration: Long): Boolean =
+        owners.get()?.takeIf { it.graphGeneration == expectedGeneration }?.activity?.loadMoreNetwork() ==
+            com.lavasec.app.product.activity.NetworkPageLoadOutcome.COMPLETED
 
     suspend fun exportLocalActivity(options: LocalActivityExportOptions = LocalActivityExportOptions()): Boolean =
         owners.get()?.privacy?.export(options) ?: false

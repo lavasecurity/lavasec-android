@@ -1,15 +1,27 @@
 # Android editions, distribution and launch evidence
 
-The codebase builds Play (`com.lavasec.app`) and FOSS (`com.lavasec.app.foss`)
-from shared protection/storage/presentation sources. Both use
-`release/android-version.properties` (currently 2.2.3). The Play edition retains
-paid Plus, accounts and cloud backup. FOSS unlocks all local capabilities without
-purchase, offers portable encrypted file backup and has no account/cloud service.
+FOSS (`com.lavasec.app.foss`) is the default edition. Play (`com.lavasec.app`) is a
+special edition that adds Google Play purchases and app verification. Both build from
+shared protection/storage/presentation sources and use
+`release/android-version.properties`. In Gradle, `defaultConfig` describes FOSS and the
+`play` flavor opts in to every service value. Both editions use encrypted local files
+without Lava login or cloud backup. Play retains paid Plus and can add a passkey
+to a recovery phrase. FOSS unlocks all local capabilities without purchase.
 Any FOSS Plus decoration is cosmetic and never changes admission or safety limits.
 Commercial domain and filter quotas are removed. The shared compiler/artifact ceiling
 of 2,000,000 rules, 45 MiB per acquired source, 64 profiles per persisted library and
 64 MiB authoritative configuration record remain resource and parser safety limits.
 FOSS uses the compiler ceiling independently of the Play Plus tier.
+
+## One build for every Android version
+
+Do not make a separate build for each Android version. `minSdk 28` and `targetSdk 36`
+let one APK install on Android 9 and later, and code that needs a newer Android checks
+the version at runtime. The emulator tests cover the oldest supported version (API 28)
+and the target version (API 36), but only with the Play build; FOSS still needs its own
+device acceptance (see [candidate qualification](android-release-ci.md)). The FOSS APK also contains all four processor types.
+The Play edition ships one AAB, which Google Play splits by processor for each device.
+Raising `targetSdk` is a source change for both editions, never an extra variant.
 
 ## Network and privacy contract
 
@@ -49,18 +61,18 @@ F-Droid submission; source availability is not an inclusion attestation.
 
 | Channel | Deliverable | Required qualification |
 | --- | --- | --- |
-| Play internal | Signed Play AAB from a fresh RC tag | Exact source CI/device gates and protected signing/upload/readback |
-| Play external | Stable reviewed public source, alpha testing | Separately qualified controller with current toolchains/native/JS preparation and Play flavor paths; dry run by default |
-| Play production | Play-delivered installation | Explicit production rollout, Console policy/listing/VPN declarations and purchase/account/service acceptance |
-| Direct FOSS | Signed FOSS APK | Source tag, checksum, signer fingerprint, release notes, tested install/upgrade |
+| Direct FOSS (every stable public tag) | Signed FOSS APK | Source tag, checksum, signer fingerprint, release notes, tested install/upgrade |
 | F-Droid | FOSS source build | Accepted recipe/licenses, buildserver tooling, signing strategy and admission |
+| Play internal | Signed Play AAB from a fresh RC tag | Exact source CI/device gates and protected signing/upload/readback |
+| Play external | Stable reviewed public source, alpha testing | Verify the published signed AAB and SHA-256 with the private controller, starting with a dry run |
+| Play production | Play-delivered installation | Explicit production rollout, Console policy/listing/VPN declarations and purchase/account/service acceptance |
 
 This change does not publish any of these channels or alter repository visibility.
 The existing organization Play account and app are reused. Inventory the existing
 app-signing and upload certificate fingerprints/recovery ownership before signing;
-never replace them as a setup shortcut. Build CI is credential-free. The existing
-protected Play internal controller signs only the Play variant and checks remote
-inventory so an uploaded version code cannot be reused.
+never replace them as a setup shortcut. Build CI is credential-free. The Play controller checks remote inventory to prevent code reuse. RC tags also
+produce a private QA APK with a distinct package and signing key. The manual
+source promotion and public tag are independent of both private outputs.
 
 Prefer upstream-signed reproducible F-Droid delivery using the same FOSS signing
 lineage as official direct APKs, if qualified. Otherwise explicitly document the

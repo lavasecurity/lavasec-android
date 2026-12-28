@@ -24,67 +24,21 @@ import com.lavasec.app.MainProductUiState
 import com.lavasec.app.security.SecurityAuthorization
 import com.lavasec.app.security.AndroidKeystoreChainedKeyItemStore
 import com.lavasec.app.ProtectionCommandResult
-import com.lavasec.app.account.AccountAvailability
-import com.lavasec.app.account.AccountBackend
-import com.lavasec.app.account.AccountCommandReasons
-import com.lavasec.app.account.AccountPresentation
-import com.lavasec.app.account.AccountProviders
-import com.lavasec.app.account.AccountSessionChanged
-import com.lavasec.app.account.AccountUnavailable
-import com.lavasec.app.account.NativeSignInResult
-import com.lavasec.app.account.projectAccount
-import com.lavasec.app.backup.AndroidBackupLocalStore
 import com.lavasec.app.backup.AndroidBackupPasskeyCeremony
 import com.lavasec.app.backup.AndroidBackupPasskeyPrfCapability
-import com.lavasec.app.backup.BackupAutomaticUploadCoordinator
-import com.lavasec.app.backup.BackupAccountBinding
-import com.lavasec.app.backup.BackupCloudSource
-import com.lavasec.app.backup.BackupCommand
-import com.lavasec.app.backup.BackupCommandResult
-import com.lavasec.app.backup.BackupFailure
-import com.lavasec.app.backup.BackupFailureCopy
-import com.lavasec.app.backup.BackupOwner
 import com.lavasec.app.backup.BackupPasskeyCeremony
-import com.lavasec.app.backup.BackupPasskeyCeremonyResult
 import com.lavasec.app.backup.BackupPasskeyRelyingParty
-import com.lavasec.app.backup.BackupSealingKeyStore
-import com.lavasec.app.backup.BackupSetupResult
-import com.lavasec.app.backup.BackupSetupBasis
-import com.lavasec.app.backup.KeyItemBackupSealingKeyStore
-import com.lavasec.app.backup.LibraryBackupPayloadSource
 import com.lavasec.app.backup.ProductBackupRestoreAuthority
-import com.lavasec.app.backup.ProductBackupRestoreCustody
 import com.lavasec.app.backup.ProductionBackupRestorePublisher
-import com.lavasec.app.backup.ProductionBackupRestoreUnlockSource
-import com.lavasec.app.backup.ProductionBackupSetup
-import com.lavasec.app.backup.SessionBackupAccountAuthority
-import com.lavasec.app.backup.SupabaseBackupCloud
 import com.lavasec.app.backup.UnavailableBackupPasskeyCeremony
-import com.lavasec.app.backup.newBackupDeviceSecret
-import com.lavasec.app.backup.newBackupPasskeySalt
-import com.lavasec.app.backup.presentBackupPasskeyConsent
-import com.lavasec.app.backup.presentBackupRestoreMethod
-import com.lavasec.app.backup.presentBackupRestorePhrase
-import com.lavasec.app.backup.presentBackupRestoreReview
-import com.lavasec.app.backup.presentBackupSetupPhrase
-import com.lavasec.app.backup.toBackupRetainedPreferences
-import com.lavasec.app.backup.withCustodyLock
 import com.lavasec.app.data.CatalogRepository
 import com.lavasec.app.data.CatalogRefreshStatus
 import com.lavasec.app.data.BundledBlocklistCatalog
 import com.lavasec.app.data.CatalogQueryOwner
 import com.lavasec.app.data.CatalogSyncOwner
 import com.lavasec.app.foundation.biometrics.BiometricAccessPolicy
-import com.lavasec.app.foundation.backup.BackupRecoveryMethod
-import com.lavasec.app.foundation.backup.BackupPasskeyMaterial
-import com.lavasec.app.foundation.backup.BackupRestoreApplyOutcome
 import com.lavasec.app.foundation.backup.BackupRestoreBasis
 import com.lavasec.app.foundation.backup.BackupRestoreOwner
-import com.lavasec.app.foundation.backup.BackupDeviceKeyCapability
-import com.lavasec.app.foundation.backup.BackupRestorePreparation
-import com.lavasec.app.foundation.backup.BackupRestoreRefusal
-import com.lavasec.app.foundation.backup.BackupRestoreUnlock
-import com.lavasec.app.foundation.backup.BackupRetainedPreferences
 import com.lavasec.app.foundation.catalog.CatalogCandidateRejection
 import com.lavasec.app.foundation.chained.ChainedReadiness
 import com.lavasec.app.foundation.chained.ChainedConfigurationIssue
@@ -271,7 +225,6 @@ internal class NativeProductBridge(
     }
 
     private fun retireVisitHost(activity: LavaReactActivity) {
-        accountBackupFlow?.takeIf { it.host.owner === activity && it.host.nativeHostID == activity.nativeHostID }?.close()
         retireFilterDetailHost(FilterDetailHost(activity, activity.nativeHostID))
         customEntryHosts.retireHost(activity, activity.nativeHostID)
         sharedForeground.retireHost(activity, activity.nativeHostID)
@@ -405,44 +358,12 @@ internal class NativeProductBridge(
     }
     private val activityShareCards = NativeActivityShareCards()
     private val shareCards = FilterShareCardRequests()
-    @Volatile private var accountBackupFlow: NativeAccountBackupFlow? = null
     @Volatile private var portableBackupActive = false
     private val portableBackupModuleRetired = java.util.concurrent.atomic.AtomicBoolean(false)
     private val pendingPortableBackup by lazy {
         AndroidPendingPortableBackupStore(File(application.noBackupFilesDir, "portable-import"))
     }
 
-    private fun openAccountBackupFlow(kind: String, generation: Long, activity: LavaReactActivity): NativeAccountBackupFlow? {
-        val backend = application.accountBackend.value ?: return null
-        val account = backend.sessions.state.value
-        if (portableBackupActive || account.availability != AccountAvailability.SIGNED_IN || accountBackupFlow?.retained() == true ||
-            sharedForeground.currentId != null || sharedVpnEditor.currentId != null) return null
-        val host = currentVisitHost()?.takeIf { it.owner === activity } ?: return null
-        lateinit var flow: NativeAccountBackupFlow
-        flow = NativeAccountBackupFlow(kind, host, generation, ::currentVisitHost,
-            { product.state.value.graphGeneration },
-            { application.accountBackend.value === backend && backupFlowStillBound(generation, account.userId, account.generation) },
-            { activity.foreground && product.securityStateForSnapshot(generation)?.let {
-                it.isAuthorized(ProtectedSurface.APP_UNLOCK) && it.isAuthorized(ProtectedSurface.APP_SETTINGS) &&
-                    (kind != "backupRestore" || it.isAuthorized(ProtectedSurface.FILTERS))
-            } == true },
-            { activity.isPresentationReady(generation, "foreground:${flow.id}") },
-            ::sharedOwnerChanged,
-            { product.securityStateForSnapshot(generation)?.authenticationRevision ?: -1L })
-        accountBackupFlow = flow
-        activity.accountBackupFlow = flow
-        sharedOwnerChanged()
-        return flow
-    }
-
-    private fun retireAccountBackupFlow(flow: NativeAccountBackupFlow) {
-        flow.close()
-        if (accountBackupFlow === flow) accountBackupFlow = null
-        (flow.host.owner as? LavaReactActivity)?.let { activity ->
-            activity.runOnUiThread { if (activity.accountBackupFlow === flow) activity.accountBackupFlow = null }
-        }
-        sharedOwnerChanged()
-    }
     private val guardGestureHaptics by lazy {
         com.lavasec.app.haptics.NativeGuardGestureHaptics(
             scope = scope,
@@ -516,123 +437,14 @@ internal class NativeProductBridge(
         get() = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
 
     /**
-     * The one credential-protected backup store shared by every backup owner: the lifecycle owner
-     * below, the setup path, and the automatic-upload coordinator. Sharing one instance keeps the
-     * in-memory envelope cache coherent between setup and `backup.now`.
-     */
-    private val backupLocalStore: AndroidBackupLocalStore by lazy {
-        AndroidBackupLocalStore(context.applicationContext)
-    }
-
-    /**
-     * The device-retained backup sealing key (Keystore-wrapped, non-exportable), shared by setup and
-     * the owner so a later upload can re-seal the live payload without the recovery phrase.
-     */
-    private val backupSealingKeys: BackupSealingKeyStore by lazy {
-        KeyItemBackupSealingKeyStore(AndroidKeystoreChainedKeyItemStore(context.applicationContext))
-    }
-
-    /**
-     * The process-durable encrypted-backup owner. It reads the account authority from the
-     * application's credential graph and the cloud client from the account backend, so it survives
-     * React-context recreation and is never reconstructed per snapshot. The same durable store is
-     * the automatic-upload preference authority for `settings.set backup.automatic`, and the live
-     * filter library is its portable-payload source for setup. Restore is wired to the reviewed
-     * [backupRestoreOwner] below.
-     */
-    private val backupOwner: BackupOwner by lazy {
-        BackupOwner(
-            cloud = BackupCloudSource {
-                application.accountBackend.value?.backups?.let(::SupabaseBackupCloud)
-            },
-            accounts = SessionBackupAccountAuthority { application.accountBackend.value?.sessions },
-            store = backupLocalStore,
-            deletionStore = backupLocalStore,
-            automaticPreference = backupLocalStore,
-            sealingKeys = backupSealingKeys,
-            payloadSource = LibraryBackupPayloadSource(
-                library = { product.currentFilterLibrary() },
-                guardianLedger = { application.guardProgress.captureLedger() },
-                preferences = {
-                    product.state.value.privacy?.logging?.toBackupRetainedPreferences(
-                        protectionEnabledHint = product.state.value.protection?.lifecycle
-                            ?.isRequestedEnabled ?: false,
-                    ) ?: BackupRetainedPreferences.DEFAULT
-                },
-            ),
-            failureCopy = BackupFailureCopy { failure ->
-                context.getString(
-                    when (failure) {
-                        BackupFailure.UPLOAD_FAILED -> R.string.backup_failure_upload_failed
-                        BackupFailure.DELETION_NOT_SAVED -> R.string.backup_failure_deletion_not_saved
-                        BackupFailure.LOCAL_CLEANUP_INCOMPLETE ->
-                            R.string.backup_failure_local_cleanup_incomplete
-
-                        BackupFailure.REMOTE_DELETE_OFFLINE -> R.string.backup_failure_remote_delete_offline
-                        BackupFailure.DELETION_PENDING -> R.string.backup_failure_deletion_pending
-                        BackupFailure.STATE_UNAVAILABLE -> R.string.backup_failure_state_unavailable
-                    },
-                )
-            },
-        )
-    }
-
-    /**
-     * Production "setup -> upload" over the same store and account-bound cloud client. It seals the
-     * live portable payload with the user's recovery secret, durably stores the local envelope and
-     * uploads it bound to the captured account generation.
-     */
-    private val backupSetupOwner: ProductionBackupSetup by lazy {
-        ProductionBackupSetup(
-            payloadSource = LibraryBackupPayloadSource(
-                library = { product.currentFilterLibrary() },
-                guardianLedger = { application.guardProgress.captureLedger() },
-                preferences = {
-                    product.state.value.privacy?.logging?.toBackupRetainedPreferences(
-                        protectionEnabledHint = product.state.value.protection?.lifecycle
-                            ?.isRequestedEnabled ?: false,
-                    ) ?: BackupRetainedPreferences.DEFAULT
-                },
-            ),
-            store = backupLocalStore,
-            accounts = SessionBackupAccountAuthority { application.accountBackend.value?.sessions },
-            cloud = BackupCloudSource {
-                application.accountBackend.value?.backups?.let(::SupabaseBackupCloud)
-            },
-            reEnableGate = { backupOwner.admitReEnableForSetup() },
-            reEnableCommit = { backupOwner.commitReEnableForSetup() },
-            sealingKeys = backupSealingKeys,
-        )
-    }
-
-    /**
-     * The production download + decrypt adapter. It loads the account's current envelope through
-     * the account-bound cloud client and decrypts with the user-supplied secret, so restore is a
-     * real positive path instead of a typed unavailable.
-     */
-    private val backupRestoreUnlockSource: ProductionBackupRestoreUnlockSource by lazy {
-        ProductionBackupRestoreUnlockSource(
-            accounts = SessionBackupAccountAuthority { application.accountBackend.value?.sessions },
-            cloud = BackupCloudSource {
-                application.accountBackend.value?.backups?.let(::SupabaseBackupCloud)
-            },
-            // Re-key a restored envelope with a fresh device key so `backup.now`/automatic continue
-            // from the restored ciphertext without retaining the user's recovery phrase.
-            deviceSecretFactory = { newBackupDeviceSecret() },
-            deviceCustody = backupLocalStore,
-            deviceKeys = backupSealingKeys,
-        )
-    }
-
-    /**
      * The native PRF ceremony seam. It resolves to the AndroidX Credential Manager adapter only when
      * a relying-party origin is configured; otherwise it fails closed, mirroring the capability
      * probe. The ceremony material never crosses the bridge.
      */
-    private fun backupPasskeyCeremony(activity: LavaReactActivity, accountID: String?): BackupPasskeyCeremony {
+    private fun backupPasskeyCeremony(activity: LavaReactActivity): BackupPasskeyCeremony {
         val relyingParty = BackupPasskeyRelyingParty.fromOrigin(
             origin = BuildConfig.BACKUP_PASSKEY_RP_ORIGIN,
-            userName = accountID.orEmpty(),
+            userName = "Lava backup " + java.time.LocalDate.now(),
             userDisplayName = "Lava backup",
         )
         return if (relyingParty == null) {
@@ -642,77 +454,9 @@ internal class NativeProductBridge(
         }
     }
 
-    /**
-     * Coalesced automatic uploads for configuration changes. It only arms when a local envelope
-     * exists and the durable `backup.automatic` preference is on; the send rides the same
-     * account-bound path as `backup.now`.
-     */
-    private val backupAutomaticCoordinator: BackupAutomaticUploadCoordinator by lazy {
-        BackupAutomaticUploadCoordinator(
-            owner = backupOwner,
-            accounts = SessionBackupAccountAuthority { application.accountBackend.value?.sessions },
-            store = backupLocalStore,
-            automaticPreference = backupLocalStore,
-            deletionFenceBlocks = { backupOwner.snapshot().deletionPending },
-            scope = scope,
-            currentConfigurationGeneration = { product.state.value.graphGeneration ?: 0L },
-        )
-    }
-
     // Warm the asynchronous local provider probe before the user opens a setup/restore sheet.
     private val backupPasskeyCapability = AndroidBackupPasskeyPrfCapability.production(context)
-    @Volatile private var backupDeviceKeyBasis: BackupSetupBasis? = null
 
-    /**
-     * The reviewed restore-apply owner. The publisher mutates the SAME live product state every
-     * other filter/logging mutation uses: [ProductBackupRestoreAuthority] wraps the live filter
-     * library owner and the logging privacy owner, so a restore lands one generation-fenced
-     * library commit plus one durable logging commit (never a second persistence authority).
-     */
-    private val backupRestoreOwner: BackupRestoreOwner by lazy {
-        BackupRestoreOwner(
-            publisher = ProductionBackupRestorePublisher(
-                ProductBackupRestoreAuthority(
-                    library = { product.currentFilterLibrary() },
-                    logging = { product.state.value.privacy?.logging },
-                    // The credential generation binds the whole restore transaction; a rotation
-                    // between the library and logging writes fails the publication.
-                    currentGeneration = { product.state.value.graphGeneration },
-                    // The restore preserves drafts/editing during the write so a failed rollback
-                    // does not lose unsaved work; the publisher discards them only on full commit.
-                    replaceLibraryWith = { library, expected -> product.replaceFilterLibraryPreservingEditing(library, expected) },
-                    rollbackLibraryWith = { library, expected -> product.rollbackFilterLibraryPreservingEditing(library, expected) },
-                    setLoggingWith = { settings -> product.setLoggingForRestore(settings) },
-                    restoreLoggingWith = { settings, expectedGeneration, stillAuthorized ->
-                        product.setLoggingForRestore(settings, expectedGeneration, stillAuthorized)
-                    },
-                    discardEditingWith = { product.discardFilterEditingSessions() },
-                    protectionEnabledHint = {
-                        product.state.value.protection?.lifecycle?.isRequestedEnabled ?: false
-                    },
-                ),
-                custody = ProductBackupRestoreCustody(
-                    store = backupLocalStore,
-                    sealingKeys = backupSealingKeys,
-                    liveAccount = {
-                        application.accountBackend.value?.sessions?.state?.value?.userId
-                    },
-                ),
-                accounts = SessionBackupAccountAuthority { application.accountBackend.value?.sessions },
-                guardian = application.guardProgress,
-            ),
-            // Passkey restore is offered only when the pre-ceremony probe (credential provider +
-            // configured relying-party origin) says so; the ceremony itself still has to produce a
-            // valid 32-byte PRF output or the owner refuses PasskeyUnavailable.
-            passkeyPrf = backupPasskeyCapability,
-            deviceKey = BackupDeviceKeyCapability {
-                val basis = backupDeviceKeyBasis
-                val live = application.accountBackend.value?.sessions?.state?.value
-                basis != null && live?.availability == AccountAvailability.SIGNED_IN &&
-                    live.userId == basis.account.accountID && live.generation == basis.accountGeneration
-            },
-        )
-    }
     /**
      * The process-owned validated catalog acquisition/cache/install owner, shared with durable
      * Android maintenance workers. Its lazy construction stays behind a guard: a bundled-catalog failure must never take down every other command or the snapshot.
@@ -781,23 +525,7 @@ internal class NativeProductBridge(
             override suspend fun applyHaptics(enabled: Boolean): Boolean =
                 product.setCustomizationHaptics(enabled)
 
-            /**
-             * `backup.automatic` is the backup owner's durable preference, the same authority the
-             * `backup` snapshot reads. A refused write (a deletion fence, an in-flight operation, or
-             * a lost durable write) is an honest failure, never a fabricated success.
-             */
-            override suspend fun applyBackupAutomatic(enabled: Boolean): PreferenceWrite =
-                if (backupOwner.setAutomaticEnabled(enabled)) {
-                    // Enabling schedules a coalesced upload through the same account-bound path; the
-                    // policy suppresses it when no local envelope exists, so an unconfigured device
-                    // schedules nothing.
-                    if (enabled) {
-                        if (AppEdition.current.cloudBackup) backupAutomaticCoordinator.onConfigurationChanged()
-                    }
-                    PreferenceWrite.APPLIED
-                } else {
-                    PreferenceWrite.FAILED
-                }
+            override suspend fun applyBackupAutomatic(enabled: Boolean): PreferenceWrite = PreferenceWrite.FAILED
 
             /**
              * `protectedActions.*` is the SecurityOwner's authority, not a retained preference.
@@ -1003,23 +731,12 @@ internal class NativeProductBridge(
      */
     @Volatile private var vpnFamily: NativeVpnFamilyProjection<ChainedComposition, VpnFamilySnapshot>? = null
 
-    /**
-     * Transient account command state projected with the owner snapshot. `@Volatile` because it is
-     * written on the command/IO dispatcher and read by the synchronized [snapshot] projection.
-     * Never holds a credential: only which provider admission is running, whether a deletion is
-     * in flight, and the last user-facing auth message.
-     */
-    @Volatile private var accountSignInProvider: String? = null
-    @Volatile private var accountDeleting: Boolean = false
-    @Volatile private var accountMessage: String = ""
-
     private var previewHost: LavaReactActivity? = null
     private fun installSharedPresentationHost() {
         // Retire a previous Activity before a successor installs ports or observes a snapshot.
         sharedForeground.authorityChanged()
         sharedVpnEditor.authorityChanged()
         preparationOwner.authorityChanged()
-        accountBackupFlow?.authorityChanged()
         val activity = context.currentActivity as? LavaReactActivity ?: return
         filterDetailRetirements.keys.filter {
             it.activity !== activity || it.nativeHostID != activity.nativeHostID
@@ -1031,9 +748,7 @@ internal class NativeProductBridge(
         }
         activity.setWireGuardInputPort(sharedVpnEditor)
         activity.setForegroundBackHandler {
-            val accountFlow = accountBackupFlow
             when {
-                accountFlow?.retained() == true -> accountFlow.cancel(accountFlow.id)
                 preparationOwner.currentId != null -> { preparationOwner.currentId?.let(preparationOwner::cancel); true }
                 sharedForeground.currentId != null -> { sharedForeground.requestDismiss(); true }
                 sharedVpnEditor.currentId != null -> { sharedVpnEditor.requestDismiss(); true }
@@ -1134,14 +849,6 @@ internal class NativeProductBridge(
             }
         }
         scope.launch { application.started.collect { sharedForeground.authorityChanged(); sharedVpnEditor.authorityChanged(); publish() } }
-        // The account owner is per credential graph: republish when the backend is installed or
-        // rotated and on every session change, so a sign-in/out is reflected without a command.
-        scope.launch {
-            application.accountBackend.collectLatest { backend ->
-                publish()
-                backend?.sessions?.state?.collect { accountBackupFlow?.authorityChanged(); publish() }
-            }
-        }
         scope.launch {
             application.plusBackend.collectLatest { backend ->
                 publish()
@@ -1208,8 +915,7 @@ internal class NativeProductBridge(
         // cannot distinguish an unchanged successful Save from an abandoned import. Preserve the
         // saved configuration rather than deleting user data on this ambiguous legacy witness.
         val legacy = pendingVpnImportStore.load() ?: return
-        val accountID = application.accountBackend.value?.sessions?.state?.value?.userId
-        if (legacy.accountID != accountID) return
+        if (legacy.accountID != null) return
         val issue = repository.configurationIssue()
         if (issue == null || issue == com.lavasec.app.foundation.chained.ChainedConfigurationIssue.MISSING_CONFIGURATION) {
             pendingVpnImportStore.clear()
@@ -1381,14 +1087,12 @@ internal class NativeProductBridge(
             dnsCustomDraft = product.dnsCustomDraftSession.value,
             dnsCustomToken = product.dnsCustomDraftToken.value,
             dnsCustomSaved = product.dnsCustomSavedDraft.value,
-            backup = backupOwner.snapshot(),
             libraryEditing = product.libraryEditSessionForSnapshot(state.graphGeneration),
             preferences = settingsOwner.state.value.preferences,
             notifications = settingsOwner.state.value.notifications,
             locale = presentationLocale(),
             savedFilters = product.savedFiltersForSnapshot(state.graphGeneration),
             catalog = catalogSyncOwner?.snapshot(),
-            account = accountPresentation(),
             vpn = vpnFamily?.valueFor(application.chainedComposition.value)?.copy(draft = chainedOwner?.currentDraft()),
             vpnRuntime = VpnRuntimeRotationWitness(LavaVpnRuntimeBridge.chainedActivity.value, LavaVpnRuntimeBridge.state.value),
             guardProgress = if (state.graphGeneration != null) application.guardProgress.state.value else null,
@@ -1422,22 +1126,17 @@ internal class NativeProductBridge(
         }
         projected.optJSONObject("security")?.apply {
             put("appUnlockCoverChoice", security?.appUnlockCoverChoice ?: JSONObject.NULL)
-            put("ownerRevision", "${state.graphGeneration}:${application.accountBackend.value?.sessions?.state?.value?.generation ?: 0L}")
+            put("ownerRevision", "${state.graphGeneration}:0")
             put("sourceRevision", product.currentFilterLibrary()?.hashCode()?.toString() ?: "unavailable")
             put("displayClearRevision", displayClearRevision.get().toString())
         }
         projected.optJSONObject("vpn")?.put("authorized", foreground &&
             !state.copy(security = security).isLocked(ProtectedSurface.APP_SETTINGS, System.currentTimeMillis()) &&
             !state.copy(security = security).isLocked(ProtectedSurface.APP_UNLOCK, System.currentTimeMillis()))
-        val liveId = sharedForeground.currentId ?: sharedVpnEditor.currentId ?: accountBackupFlow?.takeIf { it.retained() }?.id
+        val liveId = sharedForeground.currentId ?: sharedVpnEditor.currentId
         if (lastForegroundId != null && lastForegroundId != liveId) foregroundClosing = lastForegroundId
         lastForegroundId = liveId
         (sharedForeground.projection() ?: sharedVpnEditor.projection())?.let { projected.put("foregroundFlow", it) }
-        if (foreground && state.graphGeneration == accountBackupFlow?.generation &&
-            !projected.optBoolean("presentationBlocked", true) &&
-            !state.copy(security = security).isLocked(ProtectedSurface.APP_SETTINGS, System.currentTimeMillis())) {
-            accountBackupFlow?.projection()?.let { projected.put("foregroundFlow", it) }
-        }
         customEntryProjection()?.let { projected.put("customEntry", it) }
         sharedOnboarding.snapshot()?.let { projected.put("onboardingSetup", it) }
         preparationOwner.authorityChanged()
@@ -1464,23 +1163,6 @@ internal class NativeProductBridge(
         }
         foregroundClosing?.let { projected.put("foregroundClosing", JSONArray(listOf(it))) }
         return projected.toString()
-    }
-
-    /**
-     * Confirmed account projection, or `null` when no account backend is installed (pre-unlock /
-     * unavailable build). The owner snapshot carries only availability, provider identifiers and
-     * generation; the bridge adds provider capability and the transient command state.
-     */
-    private fun accountPresentation(): AccountPresentation? {
-        val backend = application.accountBackend.value ?: return null
-        return projectAccount(
-            snapshot = backend.sessions.state.value,
-            googleAvailable = backend.googleSignIn.configured,
-            appleAvailable = backend.appleSignIn.configured,
-            signInProvider = accountSignInProvider,
-            deleting = accountDeleting,
-            message = accountMessage,
-        )
     }
 
     /**
@@ -1616,20 +1298,6 @@ internal class NativeProductBridge(
                     promise.resolve(result("completed"))
                     return@launch
                 }
-                if (input.optInt("schema") == 1 && input.optString("type") == "accountBackup.command") {
-                    val response = withContext(Dispatchers.Main.immediate) {
-                        val flow = accountBackupFlow
-                        val closing = input.optString("action") in setOf("close", "back")
-                        val accepted = if (closing) flow?.cancel(input.optString("id")) == true
-                            else ownsCommandHost(input) && flow?.command(input) == true
-                        result(if (accepted || closing) "completed" else "rejected",
-                            if (accepted || closing) null else "stale-account-backup")
-                    }
-                    // Exact retirement returns no private or successor snapshot.
-                    if (input.optString("action") in setOf("close", "back")) promise.resolve(response)
-                    else promise.resolve(publishedResponse(response, commandHost))
-                    return@launch
-                }
                 if (input.optInt("schema") == 1 && input.optString("type").startsWith("preparation.")) {
                     val response = withContext(Dispatchers.Main.immediate) {
                         val type = input.optString("type")
@@ -1757,77 +1425,6 @@ internal class NativeProductBridge(
         }
     }
 
-    private suspend fun executeLinkedAccountFlow(generation: Long, activity: LavaReactActivity): String {
-        val host = NativeVisitHost(activity, activity.nativeHostID) { activity.nativeHostAlive }
-        val backend = application.accountBackend.value ?: return result("rejected", "unavailable")
-        val account = backend.sessions.state.value
-        if (account.availability != AccountAvailability.SIGNED_IN || account.userId == null) {
-            return result("rejected", "sign-in-required")
-        }
-        val security = product.securityStateForSnapshot(generation) ?: return result("rejected", "unavailable")
-        // Account labels are App Settings reads. Authorize before presenting any native
-        // identity, and keep the original account/host/turn through the authentication await.
-        val readAuthorized = product.securityAuthorize(generation, ProtectedSurface.APP_SETTINGS) { _, verify, cancel ->
-            activity.presentPasscodeAuthentication(verify, cancel)
-        }
-        if (!readAuthorized) return result("cancelled", "authentication")
-        if (!host.matches(currentVisitHost()) || !activity.foreground || activity.isFinishing || activity.isDestroyed ||
-            product.state.value.graphGeneration != generation || application.accountBackend.value !== backend ||
-            backend.sessions.state.value != account ||
-            product.securityStateForSnapshot(generation)?.authenticationRevision != security.authenticationRevision) {
-            return result("rejected", "stale-account")
-        }
-        fun readable(): Boolean = host.matches(currentVisitHost()) && activity.foreground &&
-            !activity.isFinishing && !activity.isDestroyed && product.state.value.graphGeneration == generation &&
-            product.securityStateForSnapshot(generation)?.let {
-                it.isAuthorized(ProtectedSurface.APP_UNLOCK) && it.isAuthorized(ProtectedSurface.APP_SETTINGS)
-            } == true
-        var mutationAuthorization: (() -> Boolean)? = null
-        val visit = NativeLinkedAccountVisit(
-            host = host, generation = generation, backend = backend, account = account,
-            authorityRevision = security.authenticationRevision,
-            currentHost = ::currentVisitHost,
-            currentGeneration = { product.state.value.graphGeneration },
-            currentBackend = { application.accountBackend.value },
-            currentAccount = { backend.sessions.state.value },
-            currentAuthorityRevision = { product.securityStateForSnapshot(generation)?.authenticationRevision },
-            canRead = ::readable,
-            canMutate = { readable() && mutationAuthorization?.invoke() == true },
-            authorize = {
-                val admitted = product.securityAuthorize(generation, ProtectedSurface.APP_SETTINGS) { _, verify, cancel ->
-                    activity.presentPasscodeAuthentication(verify, cancel)
-                }
-                mutationAuthorization = if (admitted)
-                    product.captureMutationAuthorizationFence(generation, ProtectedSurface.APP_SETTINGS) else null
-                admitted && mutationAuthorization != null
-            },
-            signOut = { accountGeneration, isCurrent -> backend.googleSignIn.signOut(accountGeneration, isCurrent) },
-            deleteAccount = { accountGeneration, isCurrent ->
-                val cloud = backend.cloud ?: throw AccountUnavailable()
-                withContext(Dispatchers.IO) { cloud.deleteAccount(accountGeneration, isCurrent) }
-            },
-        )
-        val flow = openAccountBackupFlow("account", generation, activity) ?: return result("rejected", "foreground-busy")
-        val stop = flow.observe { if (!flow.retained() && !visit.completingRevocation()) visit.cancel() }
-        try {
-            flow.configureAccount(visit.connections() ?: return result("rejected", "stale-account"))
-            while (flow.retained()) {
-                val command = flow.awaitAction("account.signOut", "account.delete")
-                flow.working(true)
-                val outcome = visit.perform(if (command.optString("action") == "account.delete")
-                    NativeLinkedAccountAction.DELETE else NativeLinkedAccountAction.SIGN_OUT,
-                    confirmed = command.optBoolean("confirmed"))
-                when (outcome) {
-                    NativeLinkedAccountOutcome.COMPLETED -> return result("completed")
-                    NativeLinkedAccountOutcome.STALE -> return result("rejected", "stale-account")
-                    NativeLinkedAccountOutcome.FAILED, NativeLinkedAccountOutcome.REFUSED -> flow.failure(activity.linkedAccountCopy().failure)
-                    else -> flow.working(false)
-                }
-            }
-            return result("cancelled", "dismissed")
-        } finally { stop(); visit.cancel(); retireAccountBackupFlow(flow) }
-    }
-
     private suspend fun execute(request: JSONObject): String {
         if (!ownsCommandHost(request)) return result("rejected", "stale-host")
         if (request.optInt("schema") != 1) return result("rejected", "unsupported-schema")
@@ -1887,22 +1484,16 @@ internal class NativeProductBridge(
         if (entryCommand) {
             val id = request.optString("id")
             val vpnEntry = id == sharedVpnEditor.currentId
-            val backupEntry = id == accountBackupFlow?.takeIf { it.retained() }?.id
             val kind = sharedForeground.currentKind
-            if (!backupEntry && !vpnEntry && (id != sharedForeground.currentId || kind == null)) return result("rejected", "foreground-stale")
-            val surface = if (backupEntry || vpnEntry || kind == NativeSharedForegroundKind.FEEDBACK) ProtectedSurface.APP_SETTINGS
+            if (!vpnEntry && (id != sharedForeground.currentId || kind == null)) return result("rejected", "foreground-stale")
+            val surface = if (vpnEntry || kind == NativeSharedForegroundKind.FEEDBACK) ProtectedSurface.APP_SETTINGS
                 else if (kind in setOf(NativeSharedForegroundKind.CREATE_FILTER, NativeSharedForegroundKind.RENAME_FILTER,
                     NativeSharedForegroundKind.DELETE_FILTERS)) ProtectedSurface.FILTERS else null
             val present: NativeSecurityPresenter = { _, verify, cancel -> activity.presentPasscodeAuthentication(verify, cancel) }
             if (!product.securityAuthorize(generation, ProtectedSurface.APP_UNLOCK, present = present) ||
                 surface != null && !product.securityAuthorize(generation, surface, present = present)) return result("cancelled", "authentication")
             if (context.currentActivity !== activity || activity.isDestroyed || !activity.foreground || product.state.value.graphGeneration != generation ||
-                (if (backupEntry) accountBackupFlow?.takeIf { it.retained() }?.id else if (vpnEntry) sharedVpnEditor.currentId else sharedForeground.currentId) != id) return result("rejected", "foreground-stale")
-            if (backupEntry) {
-                if (accountBackupFlow?.kind == "backupRestore" &&
-                    !product.securityAuthorize(generation, ProtectedSurface.FILTERS, present = present)) return result("cancelled", "authentication")
-                return result("completed")
-            }
+                (if (vpnEntry) sharedVpnEditor.currentId else sharedForeground.currentId) != id) return result("rejected", "foreground-stale")
         }
         if (request.optString("type").startsWith("onboarding.")) {
             return sharedOnboarding.execute(generation, request).toString()
@@ -1988,7 +1579,8 @@ internal class NativeProductBridge(
             }
             "native.flow" -> {
                 val route = request.optString("flow")
-                if (!AppEdition.current.accounts && route in setOf("account", "backupSetup", "backupRestore", "plus")) {
+                if (route in setOf("account", "backupSetup", "backupRestore") ||
+                    (route == "plus" && !AppEdition.current.purchases)) {
                     return result("rejected", "edition-unavailable")
                 }
                 if (route == "importBegin") {
@@ -2014,15 +1606,7 @@ internal class NativeProductBridge(
                 }
                 if (route == NativeProductRoutes.IMPORT_APPLY) {
                     val response = executeImportApply(request, before, generation, activity)
-                    // A reviewed import commits the filter library directly (never through a parsed
-                    // `filter.*` command), so it arms the automatic-upload coordinator here.
-                    if (response.isCompletedCommandResult()) if (AppEdition.current.cloudBackup) backupAutomaticCoordinator.onConfigurationChanged()
                     return response
-                }
-                // Shared Account stays in RN; the connected-provider action is a native leaf
-                // containing real session labels and guarded sign-out/deletion, as on iOS.
-                if (route == NativeFlow.ACCOUNT.wireName) {
-                    return executeLinkedAccountFlow(generation, activity)
                 }
                 // Canonical passcode management: the shared Security screen dispatches this to open
                 // the credential flow. The owner remains the only authority and the dialog keeps the
@@ -2038,18 +1622,6 @@ internal class NativeProductBridge(
                     )
                     return result(if (completed) "completed" else "cancelled")
                 }
-                // The reviewed restore-apply owner is wired to the live product and the production
-                // unlock source downloads + decrypts the account's envelope; the secret is collected
-                // and the phrase kept entirely native, so no restore material crosses the bridge.
-                if (route == NativeFlow.BACKUP_RESTORE.wireName) {
-                    return executeBackupRestoreFlow(before, generation, activity)
-                }
-                // Setup seals the live portable payload with a recovery phrase and uploads it
-                // through the account-bound cloud client. The phrase is generated and confirmed in
-                // the native dialog; only the completed/refused status crosses the bridge.
-                if (route == NativeFlow.BACKUP_SETUP.wireName) {
-                    return executeBackupSetupFlow(generation, activity)
-                }
                 val navigation = NativeProductRoutes.navigation(route)
                 // A canonical `native.flow` that is also an Android navigation destination is
                 // presented through the single `LavaNativeFlowHost` so its build/QA gate and its
@@ -2063,7 +1635,7 @@ internal class NativeProductBridge(
                         requestId = flowRequestId.incrementAndGet(),
                         flow = route,
                         graphGeneration = generation,
-                        accountId = application.accountBackend.value?.sessions?.state?.value?.userId,
+                        accountId = null,
                     )
                     val outcome = presentNativeFlow(nativeFlowHost(activity), hostRequest)
                     return result(outcome.status, outcome.reason)
@@ -2078,9 +1650,12 @@ internal class NativeProductBridge(
                 if (!before.productAvailable || before.onboarding?.completed != true) {
                     return result("rejected", "setup-required")
                 }
-                val action = before.protection?.guard?.primaryAction
-                    ?: return result("rejected", "unavailable")
-                if (action.wireCode() != request.optString("action")) return result("rejected", "stale-action")
+                val guard = before.protection?.guard
+                val primary = guard?.primaryAction ?: return result("rejected", "unavailable")
+                val requested = request.optString("action")
+                val action = listOf(primary, GuardPrimaryAction.TurnOff)
+                    .firstOrNull { it.wireCode() == requested && guard.offers(it) }
+                    ?: return result("rejected", "stale-action")
                 if (action == GuardPrimaryAction.TurnOn) {
                     val consent = VpnService.prepare(activity)
                     if (consent != null && activity.presentNative(consent) != Activity.RESULT_OK) {
@@ -2115,10 +1690,7 @@ internal class NativeProductBridge(
                                 // before the prompt. An account is optional; a retired host is not.
                                 check(activity.foreground && application.plusBackend.value === backend &&
                                     product.state.value.graphGeneration == generation)
-                                val account = application.accountBackend.value?.sessions?.state?.value
-                                account?.userId?.takeIf {
-                                    account.availability == com.lavasec.app.account.AccountAvailability.SIGNED_IN
-                                }?.let(com.lavasec.app.account.GooglePlayAccountBinding::forUser)
+                                null // Play billing operates without a Lava identity.
                             }
                         }
                         result(if (accepted) "completed" else "rejected")
@@ -2165,7 +1737,7 @@ internal class NativeProductBridge(
                         return authenticationResult(result("rejected", "unauthorized"), authenticationCancelled)
                     }
                 }
-                executeSettingsCommand(command).also { maybeArmAutomaticBackup(command, it) }
+                executeSettingsCommand(command)
             }
             else -> when (val parsed = ProductCommandParser.parse(
                 request.optString("type"),
@@ -2184,8 +1756,7 @@ internal class NativeProductBridge(
                         is ProductActivityCardQuery -> executeActivityCardQuery(command, generation)
                         is ProductActivityShare -> executeActivityShare(command, activity)
                         is ProductSudokuCommand -> executeSudokuCommand(command)
-                        is ProductAccountCommand -> executeAccountCommand(command, generation, activity)
-                        is ProductBackupCommand -> executeBackupCommand(command)
+                        is ProductAccountCommand, is ProductBackupCommand -> result("rejected", "edition-unavailable")
                         is ProductSettingsCommand -> executeSettingsCommand(command)
                         is ProductQueryCommand -> executeQueryCommand(command, before, generation, activity)
                         is ProductDomainCommand -> executeDomainCommand(command, before, generation, activity)
@@ -2195,7 +1766,6 @@ internal class NativeProductBridge(
                         is ProductCatalogQuery -> executeCatalogQuery(command)
                         is ProductActivityVisibility -> executeActivityVisibility(command)
                     }
-                    maybeArmAutomaticBackup(command, response)
                     response
                 }
                 ProductCommandParse.Unsupported -> result("rejected", ProductCommandReasons.UNSUPPORTED_COMMAND)
@@ -2204,24 +1774,6 @@ internal class NativeProductBridge(
             }
         }
     }
-
-    /**
-     * Arms the encrypted-backup automatic-upload coordinator after a durable configuration mutation
-     * commits. The classifier excludes reads, presentation-only effects and draft-only stages; the
-     * coordinator re-checks the account/generation binding, the local envelope and the automatic
-     * preference, so a redundant or stale arm can never upload another account's or generation's
-     * state. Never runs for a non-completed command result, so a refusal is not a fabricated change.
-     */
-    private fun maybeArmAutomaticBackup(command: ProductCommand, response: String) {
-        if (!AppEdition.current.cloudBackup) return
-        if (!command.commitsDurableConfiguration()) return
-        if (!response.isCompletedCommandResult()) return
-        if (AppEdition.current.cloudBackup) backupAutomaticCoordinator.onConfigurationChanged()
-    }
-
-    /** Whether a bridge reply JSON carries a `completed` status; malformed replies are not success. */
-    private fun String.isCompletedCommandResult(): Boolean =
-        runCatching { JSONObject(this).optString("status") == "completed" }.getOrDefault(false)
 
     /**
      * Canonical `sudoku.*`. `sudoku.save` persists the parser-validated game; `sudoku.new` generates
@@ -2241,202 +1793,6 @@ internal class NativeProductBridge(
                 result("completed", value = game.toWireJson())
             }
         }
-    }
-
-    /**
-     * Canonical `account.*`. The process [AccountBackend] owns the session; the bridge only binds
-     * the operation to the account generation observed at dispatch and maps the owner's typed
-     * outcome. Google and Apple credentials stay in their native adapters; Apple browser OAuth
-     * remains unavailable until its backend provider and redirect activation is configured.
-     * No token, user id or email is ever returned.
-     *
-     * The account generation is captured BEFORE any provider UI or passcode prompt; the owner's
-     * `beginSignIn` ticket / `requireCurrent` revalidate it at the durable commit, so a concurrent
-     * sign-out or a different account signing in supersedes this operation instead of writing to
-     * the wrong account.
-     */
-    private suspend fun executeAccountCommand(
-        command: ProductAccountCommand,
-        generation: Long,
-        activity: LavaReactActivity,
-    ): String {
-        if (!AppEdition.current.accounts) return result("rejected", "edition-unavailable")
-        val backend = application.accountBackend.value
-            ?: return accountRejected(
-                AccountCommandReasons.SERVICE_UNAVAILABLE,
-                "Account is not available on this device yet.",
-            )
-        val accounts = backend.sessions
-        val accountGeneration = accounts.state.value.generation
-        return when (command) {
-            ProductAccountCommand.Apple -> executeAppleSignIn(backend, activity)
-            ProductAccountCommand.Google -> executeGoogleSignIn(backend, activity)
-            ProductAccountCommand.SignOut -> executeAccountSignOut(backend, accountGeneration)
-            ProductAccountCommand.Delete ->
-                executeAccountDelete(backend, generation, accountGeneration, activity)
-        }
-    }
-
-    /**
-     * Runs one Apple admission through the native coordinator, then projects the message. The
-     * adapter is typed-unavailable while its provider activation gate is disabled, so a tap never
-     * fabricates a session; no credential ever crosses `result(...)`.
-     */
-    private suspend fun executeAppleSignIn(
-        backend: AccountBackend,
-        activity: LavaReactActivity,
-    ): String {
-        accountMessage = ""
-        accountSignInProvider = AccountProviders.APPLE
-        publish()
-        return try {
-            when (backend.appleSignIn.signIn(activity)) {
-                NativeSignInResult.SIGNED_IN -> result("completed")
-                NativeSignInResult.CANCELLED -> {
-                    accountMessage = "Sign in was cancelled."
-                    result("completed")
-                }
-                NativeSignInResult.BUSY -> accountOutcome(
-                    AccountCommandReasons.BUSY, "Another sign-in is already in progress.",
-                )
-                NativeSignInResult.UNAVAILABLE -> accountOutcome(
-                    AccountCommandReasons.APPLE_UNAVAILABLE,
-                    "Apple sign-in is not available on this device.",
-                )
-                NativeSignInResult.SUPERSEDED -> accountOutcome(
-                    AccountCommandReasons.SUPERSEDED, "The account changed while signing in.",
-                )
-                NativeSignInResult.FAILED -> accountOutcome(
-                    AccountCommandReasons.FAILED, "Sign in couldn't be completed. Try again.",
-                )
-            }
-        } catch (cancelled: CancellationException) {
-            accountMessage = ""
-            throw cancelled
-        } finally {
-            accountSignInProvider = null
-            publish()
-        }
-    }
-
-    /** Runs one Google admission through the existing native coordinator, then projects the message. */
-    private suspend fun executeGoogleSignIn(
-        backend: AccountBackend,
-        activity: LavaReactActivity,
-    ): String {
-        accountMessage = ""
-        accountSignInProvider = AccountProviders.GOOGLE
-        publish()
-        return try {
-            when (backend.googleSignIn.signIn(activity)) {
-                NativeSignInResult.SIGNED_IN -> result("completed")
-                // A user cancel is not an error: it is shown as the account message, never an alert.
-                NativeSignInResult.CANCELLED -> {
-                    accountMessage = "Sign in was cancelled."
-                    result("completed")
-                }
-                NativeSignInResult.BUSY -> accountOutcome(
-                    AccountCommandReasons.BUSY, "Another sign-in is already in progress.",
-                )
-                NativeSignInResult.UNAVAILABLE -> accountOutcome(
-                    AccountCommandReasons.GOOGLE_UNAVAILABLE,
-                    "Google sign-in is not available on this device.",
-                )
-                NativeSignInResult.SUPERSEDED -> accountOutcome(
-                    AccountCommandReasons.SUPERSEDED, "The account changed while signing in.",
-                )
-                NativeSignInResult.FAILED -> accountOutcome(
-                    AccountCommandReasons.FAILED, "Sign in couldn't be completed. Try again.",
-                )
-            }
-        } catch (cancelled: CancellationException) {
-            accountMessage = ""
-            throw cancelled
-        } finally {
-            accountSignInProvider = null
-            publish()
-        }
-    }
-
-    /**
-     * Revokes local authority through the owner, then clears the provider's account cache. Bound to
-     * the generation captured at dispatch so a newer sign-in is never revoked; a silent no-op when
-     * no provider consent is installed.
-     */
-    private suspend fun executeAccountSignOut(
-        backend: AccountBackend,
-        accountGeneration: Long,
-    ): String {
-        accountMessage = "Signed out."
-        return try {
-            backend.googleSignIn.signOut(accountGeneration)
-            result("completed")
-        } catch (cancelled: CancellationException) {
-            accountMessage = ""
-            throw cancelled
-        } catch (_: AccountSessionChanged) {
-            accountOutcome(AccountCommandReasons.SUPERSEDED, "The account changed while signing out.")
-        } catch (_: Exception) {
-            accountOutcome(AccountCommandReasons.FAILED, "Sign out couldn't be completed. Try again.")
-        }
-    }
-
-    /**
-     * Server-side account deletion. Deleting is app-settings protected (matching iOS), so the
-     * passcode is checked after the signed-in precondition and before any network call. The
-     * deletion request carries the generation captured at dispatch and the owner revalidates it
-     * around the send and the local sign-out, so a rotated session cannot delete another account.
-     */
-    private suspend fun executeAccountDelete(
-        backend: AccountBackend,
-        generation: Long,
-        accountGeneration: Long,
-        activity: LavaReactActivity,
-    ): String {
-        if (backend.sessions.state.value.availability != AccountAvailability.SIGNED_IN) {
-            return accountRejected(
-                AccountCommandReasons.NOT_SIGNED_IN, "Sign in before deleting your account.",
-            )
-        }
-        var authenticationCancelled = false
-        val present: NativeSecurityPresenter = { _, verify, cancel ->
-            activity.presentPasscodeAuthentication(verify) { authenticationCancelled = true; cancel() }
-        }
-        if (!authorizeCommand(generation, ProtectedSurface.APP_SETTINGS, present, { authenticationCancelled = true })) {
-            return authenticationResult(result("rejected", "unauthorized"), authenticationCancelled)
-        }
-        val cloud = backend.cloud ?: return accountRejected(
-            AccountCommandReasons.SERVICE_UNAVAILABLE,
-            "Account deletion is not available on this device.",
-        )
-        accountDeleting = true
-        publish()
-        return try {
-            cloud.deleteAccount(accountGeneration)
-            accountMessage = "Deleted your Lava account."
-            result("completed")
-        } catch (cancelled: CancellationException) {
-            accountMessage = ""
-            throw cancelled
-        } catch (_: AccountSessionChanged) {
-            accountOutcome(AccountCommandReasons.SUPERSEDED, "The account changed while deleting.")
-        } catch (_: AccountUnavailable) {
-            accountOutcome(AccountCommandReasons.NOT_SIGNED_IN, "Sign in before deleting your account.")
-        } catch (_: Exception) {
-            accountOutcome(AccountCommandReasons.FAILED, "Could not delete your account. Try again.")
-        } finally {
-            accountDeleting = false
-            publish()
-        }
-    }
-
-    /** Records the user-facing message on the projection and returns a typed rejection. */
-    private fun accountRejected(reason: String, message: String): String =
-        accountOutcome(reason, message)
-
-    private fun accountOutcome(reason: String, message: String): String {
-        accountMessage = message
-        return result("rejected", reason)
     }
 
     /**
@@ -2702,7 +2058,7 @@ internal class NativeProductBridge(
     private suspend fun beginSharedForeground(input: JSONObject): String {
         val activity = context.currentActivity as? LavaReactActivity ?: return result("rejected", "host-unavailable")
         val generation = input.optString("generation").toLongOrNull() ?: return result("rejected", "stale-generation")
-        if (portableBackupActive || sharedVpnEditor.currentId != null || accountBackupFlow?.retained() == true) return result("rejected", "foreground-busy")
+        if (portableBackupActive || sharedVpnEditor.currentId != null) return result("rejected", "foreground-busy")
         if (input.optInt("schema") != 1 || generation != product.state.value.graphGeneration || !activity.foreground) {
             return result("rejected", "stale-generation")
         }
@@ -2785,10 +2141,8 @@ internal class NativeProductBridge(
                     expectedSession = libraryRename?.session ?: session, isCurrent = isVisitCurrent) == FilterLibraryEditOutcome.Completed
             },
             delete = {
-                val committed = isCurrent() && isVisitCurrent() && product.commitLibraryEdit(null, generation, present,
+                isCurrent() && isVisitCurrent() && product.commitLibraryEdit(null, generation, present,
                     expectedSession = session, isCurrent = isVisitCurrent) == FilterLibraryEditOutcome.Completed
-                if (committed) if (AppEdition.current.cloudBackup) backupAutomaticCoordinator.onConfigurationChanged()
-                committed
             },
         )).toJson()
     }
@@ -2982,7 +2336,6 @@ internal class NativeProductBridge(
         filterDetailRetirements.keys.toList().forEach(::retireFilterDetailHost)
         guardGestureHaptics.close()
         retireImportVisit()
-        accountBackupFlow?.let(::retireAccountBackupFlow)
         sharedForeground.close()
         sharedOnboarding.close()
         sharedVpnEditor.close()
@@ -3010,7 +2363,7 @@ internal class NativeProductBridge(
         activity: LavaReactActivity,
     ): String {
         if ((command is ProductVpnCommand.Begin || command is ProductVpnCommand.Edit) &&
-            (portableBackupActive || accountBackupFlow?.retained() == true)) return result("rejected", "foreground-busy")
+            portableBackupActive) return result("rejected", "foreground-busy")
         val composition = application.chainedComposition.value
             ?: return result("rejected", "unavailable")
         var authenticationCancelled = false
@@ -3286,8 +2639,7 @@ internal class NativeProductBridge(
 
     /** Offline file flow uses the live transactional publisher without account or cloud custody. */
     private suspend fun executePortableBackup(generation: Long, activity: LavaReactActivity, action: String): String {
-        if (portableBackupActive || sharedForeground.currentId != null || sharedVpnEditor.currentId != null ||
-            accountBackupFlow?.retained() == true) return result("rejected", "foreground-busy")
+        if (portableBackupActive || sharedForeground.currentId != null || sharedVpnEditor.currentId != null) return result("rejected", "foreground-busy")
         portableBackupActive = true
         try {
         val host = currentVisitHost()?.takeIf { it.owner === activity } ?: return result("rejected", "stale-host")
@@ -3317,13 +2669,9 @@ internal class NativeProductBridge(
         )
         val source = object : PortableBackupSource {
             override val restoreOwner = BackupRestoreOwner(
+                passkeyPrf = backupPasskeyCapability,
                 publisher = ProductionBackupRestorePublisher(
                     authority, guardian = application.guardProgress,
-                    publicationExclusion = if (AppEdition.current.cloudBackup)
-                        object : com.lavasec.app.backup.BackupRestorePublicationExclusion {
-                            override suspend fun <T> withExclusiveAccess(block: suspend () -> T): T =
-                                backupLocalStore.withCustodyLock(block)
-                        } else null,
                 ),
             )
             override suspend fun authorize(): SecurityAuthorization {
@@ -3352,7 +2700,8 @@ internal class NativeProductBridge(
                     BackupRestoreBasis(accountID = null, configurationGeneration = generation, guardianLedger = ledger))
             }
         }
-        val flow = NativePortableBackupFlow(activity, source, pendingPortableBackup)
+        val flow = NativePortableBackupFlow(activity, source, pendingPortableBackup,
+            passkey = if (backupPasskeyCapability.isAvailable()) backupPasskeyCeremony(activity) else null)
         val outcome = when (action) {
             "backup.export" -> flow.export()
             "backup.import" -> flow.restore()
@@ -3360,345 +2709,8 @@ internal class NativeProductBridge(
             "backup.pending.discard" -> flow.discard()
             else -> return result("rejected", "unsupported-command")
         }
-        if (outcome.applied && AppEdition.current.cloudBackup)
-            backupAutomaticCoordinator.onConfigurationChanged()
         return result(outcome.status, outcome.reason)
         } finally { portableBackupActive = false }
-    }
-
-    /**
-     * Delegates one canonical `backup.*` command to the process backup owner. The owner captures
-     * and revalidates the account/generation binding around every network send and publication, so
-     * a stale product generation cannot upload or delete another account's backup.
-     */
-    private suspend fun executeBackupCommand(command: ProductBackupCommand): String {
-        if (!AppEdition.current.cloudBackup) return result("rejected", "edition-unavailable")
-        val outcome = backupOwner.execute(
-            when (command) {
-                ProductBackupCommand.Refresh -> BackupCommand.Refresh
-                ProductBackupCommand.BackUpNow -> BackupCommand.BackUpNow
-                ProductBackupCommand.Disable -> BackupCommand.Disable
-                ProductBackupCommand.Delete -> BackupCommand.Delete
-            },
-        )
-        return when (outcome) {
-            BackupCommandResult.Completed -> result("completed")
-            is BackupCommandResult.Rejected -> result("rejected", outcome.reason)
-            is BackupCommandResult.Cancelled -> result("cancelled", outcome.reason)
-        }
-    }
-
-    /**
-     * Runs the setup "seal -> store -> upload" path through [backupSetupOwner]. The recovery phrase
-     * is generated and confirmed in the native dialog and only the completed/refused status crosses
-     * the bridge; the phrase [CharArray] is cleared immediately after the owner consumes it. A
-     * failure maps to a stable typed reason, never a fabricated success.
-     */
-    private suspend fun executeBackupSetupFlow(generation: Long, activity: LavaReactActivity): String {
-        val account = application.accountBackend.value?.sessions?.state?.value
-        if (account?.availability != AccountAvailability.SIGNED_IN)
-            return result("rejected", "backup-setup-sign-in-required")
-        if (product.currentFilterLibrary() == null) return result("rejected", "backup-setup-payload-unavailable")
-        val present: NativeSecurityPresenter = { _, verify, cancel -> activity.presentPasscodeAuthentication(verify, cancel) }
-        if (!authorizeCommand(generation, ProtectedSurface.APP_SETTINGS, present, {})) return result("cancelled", "authentication")
-        val basis = BackupSetupBasis(BackupAccountBinding(account.userId, true), account.generation)
-        val flow = openAccountBackupFlow("backupSetup", generation, activity) ?: return result("rejected", "foreground-busy")
-        var passkey: BackupPasskeyMaterial? = null
-        try {
-            flow.configureSetup(backupRestoreOwner.selectMethod(BackupRecoveryMethod.PASSKEY).isUsable)
-            while (true) {
-                val selection = flow.awaitAction("setup.begin")
-                if (!selection.optBoolean("passkey")) break
-                flow.phase("overview", working = true, passkey = true)
-                val salt = newBackupPasskeySalt()
-                val created = try { backupPasskeyCeremony(activity, account.userId).create(salt) } finally { salt.fill(0) }
-                if (created is BackupPasskeyCeremonyResult.Obtained) {
-                    passkey = created.material
-                    if (!flow.retained()) return result("cancelled", "dismissed")
-                    flow.phase("validatePasskey")
-                    val validation = flow.awaitAction("setup.validate", "setup.cancelValidation")
-                    if (validation.optString("action") == "setup.cancelValidation") {
-                        passkey?.close(); passkey = null; flow.phase("overview"); continue
-                    }
-                    flow.working(true)
-                    val material = checkNotNull(passkey)
-                    val assertionSalt = material.usePrf { _, bytes -> bytes.copyOf() }
-                    val assertion = try { backupPasskeyCeremony(activity, account.userId).assert(material.credentialId, assertionSalt) }
-                        finally { assertionSalt.fill(0) }
-                    val matches = if (assertion is BackupPasskeyCeremonyResult.Obtained) try {
-                        material.usePrf { expected, _ -> assertion.material.usePrf { actual, _ ->
-                            material.credentialId == assertion.material.credentialId && java.security.MessageDigest.isEqual(expected, actual)
-                        } }
-                    } finally { assertion.material.close() } else false
-                    if (matches && flow.retained()) break
-                    passkey?.close(); passkey = null
-                }
-                flow.phase("overview")
-                flow.failure("Passkey could not be used. Try again, or continue without Passkey.")
-            }
-            flow.createPhrase(withPasskey = passkey != null)
-            flow.awaitAction("setup.finish")
-            // A provider sheet or background transition must renew the native settings grant.
-            if (!authorizeCommand(generation, ProtectedSurface.APP_SETTINGS, present, {})) return result("cancelled", "authentication")
-            val mutation = product.captureMutationAuthorizationFence(generation, ProtectedSurface.APP_SETTINGS)
-                ?: return result("rejected", "unauthorized")
-            val secret = flow.borrowSecret()
-            flow.phase("upload", working = true)
-            val outcome = try {
-                withContext(Dispatchers.IO) {
-                    backupSetupOwner.setup(secret, com.lavasec.app.foundation.backup.BackupSetupConsent(
-                        attemptID = flow.id, savedRecoveryPhrase = true, understandsNoRecovery = true),
-                        passkey = passkey, slotKind = ProductionBackupRestoreUnlockSource.SLOT_RECOVERY_PHRASE,
-                        expectedBasis = basis,
-                        stillAuthorized = { flow.retained() && mutation() && backupFlowStillBound(generation, account.userId, account.generation) })
-                }
-            } finally { secret.fill('\u0000'); passkey?.close(); passkey = null }
-            if (outcome is BackupSetupResult.Rejected) return result("rejected", outcome.reason)
-            var uploaded = (outcome as BackupSetupResult.Completed).uploaded
-            while (!uploaded && flow.retained()) {
-                flow.failure(activity.getString(R.string.backup_failure_upload_failed), upload = true)
-                flow.awaitAction("setup.retry")
-                if (!authorizeCommand(generation, ProtectedSurface.APP_SETTINGS, present, {})) return result("cancelled", "authentication")
-                val retryFence = product.captureMutationAuthorizationFence(generation, ProtectedSurface.APP_SETTINGS)
-                    ?: return result("rejected", "unauthorized")
-                flow.working(true)
-                // The native owner reuses the committed key slots; retry never creates new recovery material.
-                uploaded = withContext(Dispatchers.IO) {
-                    backupOwner.retryFirstUpload(basis) { flow.retained() && retryFence() &&
-                        backupFlowStillBound(generation, account.userId, account.generation) }
-                }
-            }
-            if (uploaded && flow.retained()) { flow.complete(); flow.awaitClosed() }
-            return result("completed", value = if (uploaded) "uploaded" else "local")
-        } finally { passkey?.close(); retireAccountBackupFlow(flow) }
-    }
-
-    private fun backupFlowStillBound(generation: Long, accountID: String?, accountGeneration: Long): Boolean {
-        val live = application.accountBackend.value?.sessions?.state?.value ?: return false
-        return product.state.value.graphGeneration == generation && live.availability == AccountAvailability.SIGNED_IN &&
-            live.userId == accountID && live.generation == accountGeneration
-    }
-
-    /**
-     * Runs the reviewed backup-restore flow through the live [backupRestoreOwner]. The account
-     * binding and review basis are captured here; the production unlock source downloads and
-     * decrypts the account's envelope with the phrase collected natively. A wrong secret, a damaged
-     * payload, an unavailable capability or a schema newer than this build refuses before any state
-     * write; a prepared review is confirmed by an explicit native confirmation and applied
-     * atomically. No restore material or review handle ever leaves the native side.
-     */
-    private suspend fun executeBackupRestoreFlow(
-        before: MainProductUiState,
-        generation: Long,
-        activity: LavaReactActivity,
-    ): String {
-        val library = product.currentFilterLibrary()
-            ?: return result("rejected", "backup-restore-unavailable")
-        val account = application.accountBackend.value?.sessions?.state?.value
-        if (account?.availability != AccountAvailability.SIGNED_IN) {
-            return result("rejected", "backup-restore-sign-in-required")
-        }
-        // This review displays and replaces the filter library as well as logging settings.
-        // Acquire both read grants before downloading or presenting its private details.
-        var authenticationCancelled = false
-        val present: NativeSecurityPresenter = { _, verify, cancel ->
-            activity.presentPasscodeAuthentication(verify) { authenticationCancelled = true; cancel() }
-        }
-        if (!authorizeCommand(generation, ProtectedSurface.APP_SETTINGS, present, { authenticationCancelled = true }) ||
-            !authorizeCommand(generation, ProtectedSurface.FILTERS, present, { authenticationCancelled = true })) {
-            return authenticationResult(result("rejected", "unauthorized"), authenticationCancelled)
-        }
-        if (!backupFlowStillBound(generation, account.userId, account.generation)) {
-            return result("rejected", "backup-restore-stale-review")
-        }
-        val deviceKeyAvailable = withContext(Dispatchers.IO) { backupRestoreUnlockSource.deviceKeyAvailable() }
-        if (!backupFlowStillBound(generation, account.userId, account.generation)) {
-            return result("rejected", "backup-restore-stale-review")
-        }
-        backupDeviceKeyBasis = if (deviceKeyAvailable) BackupSetupBasis(
-            BackupAccountBinding(account.userId, true), account.generation) else null
-        val passkeyAvailable = backupRestoreOwner.selectMethod(BackupRecoveryMethod.PASSKEY).isUsable
-        val flow = openAccountBackupFlow("backupRestore", generation, activity) ?: return result("rejected", "foreground-busy")
-        try {
-        flow.configureRestore(deviceKeyAvailable, passkeyAvailable)
-        while (flow.retained()) {
-        flow.awaitAction("restore.prepare")
-        val method = when (flow.method()) {
-            "deviceKey" -> BackupRecoveryMethod.DEVICE_KEY
-            "passkey" -> BackupRecoveryMethod.PASSKEY
-            else -> BackupRecoveryMethod.RECOVERY_CODE
-        }
-        flow.working(true)
-        val unlock = when (method) {
-            BackupRecoveryMethod.PASSKEY -> {
-                // The passkey sheet pauses the activity; re-check the App Settings grant before the
-                // download/PRF evaluation touches the envelope.
-                if (!authorizeCommand(generation, ProtectedSurface.APP_SETTINGS, present, { authenticationCancelled = true })) {
-                    return authenticationResult(result("rejected", "unauthorized"), authenticationCancelled)
-                }
-                if (!backupFlowStillBound(generation, account.userId, account.generation)) {
-                    return result("rejected", "backup-restore-stale-review")
-                }
-                withContext(Dispatchers.IO) { backupRestoreUnlockSource.unlockWithPasskey(backupPasskeyCeremony(activity, account.userId)) }
-            }
-
-            BackupRecoveryMethod.DEVICE_KEY -> {
-                if (!authorizeCommand(generation, ProtectedSurface.APP_SETTINGS, present, { authenticationCancelled = true })) {
-                    return authenticationResult(result("rejected", "unauthorized"), authenticationCancelled)
-                }
-                if (!backupFlowStillBound(generation, account.userId, account.generation)) {
-                    return result("rejected", "backup-restore-stale-review")
-                }
-                val host = currentVisitHost()?.takeIf { it.owner === activity && it.matches(it) }
-                    ?: return result("rejected", "stale-host")
-                withContext(Dispatchers.IO) {
-                    backupRestoreUnlockSource.unlockWithDeviceKey {
-                        flow.retained() && host.matches(currentVisitHost()) &&
-                            backupFlowStillBound(generation, account.userId, account.generation)
-                    }
-                }
-            }
-
-            BackupRecoveryMethod.RECOVERY_CODE -> {
-                val phrase = flow.borrowSecret()
-                try {
-                    // The restore dialog paused the activity; returning from the background revokes
-                    // the App Settings grant, so re-check it before the download/decrypt touches the secret.
-                    if (!authorizeCommand(generation, ProtectedSurface.APP_SETTINGS, present, { authenticationCancelled = true })) {
-                        return authenticationResult(result("rejected", "unauthorized"), authenticationCancelled)
-                    }
-                    if (!backupFlowStillBound(generation, account.userId, account.generation)) {
-                        return result("rejected", "backup-restore-stale-review")
-                    }
-                    // Download + decrypt (PBKDF2) must not block the main dispatcher `execute()` runs in.
-                    withContext(Dispatchers.IO) { backupRestoreUnlockSource.unlock(phrase) }
-                } finally {
-                    phrase.fill('\u0000')
-                }
-            }
-        }
-        if (!flow.retained() || !backupFlowStillBound(generation, account.userId, account.generation)) {
-            (unlock as? BackupRestoreUnlock.Unlocked)?.adoption?.close()
-            return if (flow.dismissedByUser()) result("cancelled", "dismissed")
-                else result("rejected", "backup-restore-stale-review")
-        }
-        if (unlock is BackupRestoreUnlock.Cancelled) { flow.working(false); continue }
-        val preferences = product.state.value.privacy?.logging
-            ?.toBackupRetainedPreferences(
-                protectionEnabledHint = before.protection?.lifecycle?.isRequestedEnabled ?: false,
-            )
-            ?: BackupRetainedPreferences.DEFAULT
-        val ledger = try { withContext(Dispatchers.IO) { application.guardProgress.captureLedger() } }
-        catch (failed: Exception) {
-            (unlock as? BackupRestoreUnlock.Unlocked)?.adoption?.close()
-            if (failed is kotlinx.coroutines.CancellationException) throw failed
-            return result("rejected", "backup-restore-unavailable")
-        }
-        if (!flow.retained() || !backupFlowStillBound(generation, account.userId, account.generation)) {
-            (unlock as? BackupRestoreUnlock.Unlocked)?.adoption?.close()
-            return if (flow.dismissedByUser()) result("cancelled", "dismissed")
-                else result("rejected", "backup-restore-stale-review")
-        }
-        val basis = BackupRestoreBasis(accountID = account.userId, configurationGeneration = generation,
-            accountGeneration = account.generation, guardianLedger = ledger)
-        val preparation = backupRestoreOwner.prepare(
-            unlock = unlock,
-            method = method,
-            currentLibrary = library,
-            currentPreferences = preferences,
-            basis = basis,
-        )
-        when (preparation) {
-            is BackupRestorePreparation.Refused -> {
-                flow.failure(backupRestoreRefusalReason(preparation.refusal))
-                continue
-            }
-            is BackupRestorePreparation.Prepared -> {
-                return try {
-                    val plan = preparation.plan
-                    flow.review(NativeBackupRestoreReview.project(plan), plan.requiresResolverConfirmation)
-                    flow.awaitAction("restore.confirm")
-                    flow.working(true)
-                    // The review dialog paused the activity as well; re-run the authorization now, at
-                    // the publish edge, so a grant revoked while the dialog was open cannot apply a
-                    // restore from the stale turn.
-                    if (!authorizeCommand(generation, ProtectedSurface.APP_SETTINGS, present, { authenticationCancelled = true })) {
-                        return authenticationResult(result("rejected", "unauthorized"), authenticationCancelled)
-                    }
-                    // Re-read the live basis at the confirm edge; the review may have gone stale while
-                    // the dialog was open (a configuration write or credential rotation). Account
-                    // session transitions do not rotate the graph generation, so the account must be
-                    // re-read too or a former account's downloaded backup could be applied after it is
-                    // no longer current.
-                    val liveAccount = application.accountBackend.value?.sessions?.state?.value
-                    if (liveAccount?.availability != AccountAvailability.SIGNED_IN) {
-                        return result("rejected", "backup-restore-sign-in-required")
-                    }
-                    if (liveAccount.userId != basis.accountID || liveAccount.generation != basis.accountGeneration) {
-                        return result("rejected", "backup-restore-stale-review")
-                    }
-                    val liveGeneration = product.state.value.graphGeneration
-                        ?: return result("rejected", "backup-restore-unavailable")
-                    val liveLibrary = product.currentFilterLibrary()
-                        ?: return result("rejected", "backup-restore-unavailable")
-                    val liveLedger = try { withContext(Dispatchers.IO) { application.guardProgress.captureLedger() } }
-                    catch (failed: Exception) {
-                        if (failed is kotlinx.coroutines.CancellationException) throw failed
-                        return result("rejected", "backup-restore-unavailable")
-                    }
-                    val mutation = product.captureMutationAuthorizationFence(generation, ProtectedSurface.APP_SETTINGS)
-                        ?: return result("rejected", "unauthorized")
-                    val outcome = withContext(Dispatchers.IO) {
-                        // No suspension between admission and the existing atomic restore owner.
-                        if (!flow.admitPublication(mutation)) return@withContext BackupRestoreApplyOutcome.Refused(BackupRestoreRefusal.StaleReview)
-                        // The owner's publisher blocks on the filter-library write and logging commit
-                        // (and possibly a compensating rollback), so the synchronous confirm must be
-                        // driven off the main thread.
-                        backupRestoreOwner.confirm(
-                            reviewID = preparation.reviewID,
-                            resolverChangeConfirmed = true,
-                            currentBasis = basis.copy(configurationGeneration = liveGeneration,
-                                accountGeneration = liveAccount.generation, guardianLedger = liveLedger),
-                            currentLibrary = liveLibrary,
-                        )
-                    }
-                    when (outcome) {
-                        is BackupRestoreApplyOutcome.Applied -> {
-                            if (flow.retained()) { flow.complete(); flow.awaitClosed() }
-                            result("completed")
-                        }
-                        is BackupRestoreApplyOutcome.Refused ->
-                            result("rejected", backupRestoreRefusalReason(outcome.refusal))
-                    }
-                } finally {
-                    // Dismissal, stale account/graph, failed authorization and coroutine retirement
-                    // all release the exact review's transient adoption key. Confirm consumes it.
-                    backupRestoreOwner.discard(preparation.reviewID)
-                }
-            }
-        }
-        }
-        return result("cancelled", "dismissed")
-        } finally { retireAccountBackupFlow(flow) }
-    }
-
-    /** Stable wire reason for a restore refusal; never a log identifier or a fabricated success. */
-    private fun backupRestoreRefusalReason(refusal: BackupRestoreRefusal): String = when (refusal) {
-        BackupRestoreRefusal.WrongSecret -> "backup-restore-wrong-secret"
-        BackupRestoreRefusal.CorruptPayload -> "backup-restore-corrupt-payload"
-        is BackupRestoreRefusal.UnsupportedSchema -> "backup-restore-unsupported-schema"
-        BackupRestoreRefusal.NotRestorable -> "backup-restore-not-restorable"
-        BackupRestoreRefusal.PasskeyUnavailable -> "backup-restore-passkey-unavailable"
-        BackupRestoreRefusal.ResolverConfirmationRequired ->
-            "backup-restore-resolver-confirmation-required"
-
-        BackupRestoreRefusal.StaleReview -> "backup-restore-stale-review"
-        BackupRestoreRefusal.RollbackFailed -> "backup-restore-rollback-failed"
-        // Distinct codes: the generic "needs a confirmed filter" copy is wrong for a missing/expired
-        // review and for an interrupted publish, so each names its own cause.
-        BackupRestoreRefusal.NoReview -> "backup-restore-no-review"
-        BackupRestoreRefusal.PublishInterrupted -> "backup-restore-publish-interrupted"
-        BackupRestoreRefusal.Unavailable -> "backup-restore-unavailable"
     }
 
     /**
@@ -3717,9 +2729,6 @@ internal class NativeProductBridge(
     }
 
     private suspend fun executeActivityCardQuery(command: ProductActivityCardQuery, generation: Long): String {
-        // The Android activity owner currently has no native bucket sampler. Do not export
-        // invented time series or turn unavailable samples into measured zeroes.
-        if (command.chart != "total") return result("rejected", "activity-chart-unavailable")
         val captured = queryReadAuthority()
         val policy = product.state.value.privacy?.logging
         if (policy?.keepCounts != true) return result("rejected", "activity-counts-unavailable")

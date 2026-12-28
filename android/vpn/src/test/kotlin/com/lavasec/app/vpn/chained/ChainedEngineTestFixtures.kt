@@ -116,6 +116,9 @@ internal class FakeWireGuardSession : WireGuardSession {
     var tickCallCount: Int = 0
     var forceHandshakeResponse: LavaWgResponse = LavaWgResponse.None
 
+    /** Timer passes and forced handshakes, in the order the engine saw them. */
+    val timerCalls: MutableList<String> = mutableListOf()
+
     var statsValue: LavaWgStats? = EnginePacketFixtures.noSessionStats()
     var statsCallCount: Int = 0
 
@@ -138,10 +141,14 @@ internal class FakeWireGuardSession : WireGuardSession {
 
     override fun tick(): LavaWgResponse {
         tickCallCount++
+        timerCalls += "tick"
         return tickResponse
     }
 
-    override fun forceHandshake(): LavaWgResponse = forceHandshakeResponse
+    override fun forceHandshake(): LavaWgResponse {
+        timerCalls += "handshake"
+        return forceHandshakeResponse
+    }
 
     override fun stats(): LavaWgStats? {
         statsCallCount++

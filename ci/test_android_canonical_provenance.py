@@ -19,7 +19,7 @@ RN = ROOT / "android" / "react-native"
 CHECKER = RN / "scripts" / "check-canonical-source.mjs"
 MANIFEST = RN / "scripts" / "canonical-source.manifest.json"
 CANONICAL = RN / "canonical"
-CANONICAL_REVISION = "4e552f33ab973c32539071f327803198f40279f5"
+CANONICAL_REVISION = "d1fc09022ce036ce130642371abf7bab8ee81552"
 KNOWN_CLASSES = {"upstream", "ios-platform", "overlay", "android-only", "divergence"}
 
 

@@ -102,8 +102,10 @@ internal sealed interface TunWriteCommit {
     data class OriginalEvidence(val evidence: TunTerminalEvidence) : TunWriteCommit
 }
 
+internal data class HandoffQuery(val id: TunQueryId, val packet: ByteArray, val deadlineNanos: Long)
+
 internal sealed interface TunEngineInstall {
-    data class Installed(val priorEngine: ReadyDnsEngine) : TunEngineInstall
+    data class Installed(val priorEngine: ReadyDnsEngine, val handoffQueries: List<HandoffQuery>) : TunEngineInstall
     data object RejectedAlreadyCurrent : TunEngineInstall
     data object RejectedUninstalled : TunEngineInstall
 }
@@ -163,7 +165,7 @@ internal class TunQueryScheduler(
         }
     }
 
-    fun beginPlanning(packet: ByteArray, engine: ReadyDnsEngine): TunQueryId = checked {
+    fun beginPlanning(packet: ByteArray, engine: ReadyDnsEngine, deadlineNanos: Long? = null): TunQueryId = checked {
         check(readerPermitHeld) { "reader permit must be reserved before planning" }
         check(currentEngine === engine) { "planning engine must still be current" }
         require(packet.isNotEmpty()) { "captured packet must not be empty" }
@@ -180,6 +182,7 @@ internal class TunQueryScheduler(
             engineEpoch = engine.epoch,
             engineGeneration = engine.epoch.engineGeneration,
             state = TunQueryState.Planning,
+            deadlineNanos = deadlineNanos,
         )
         readerPermitHeld = false
         id
@@ -433,7 +436,7 @@ internal class TunQueryScheduler(
         }
     }
 
-    fun installReplacement(nextEngine: ReadyDnsEngine): TunEngineInstall = checked {
+    fun installReplacement(nextEngine: ReadyDnsEngine, networkHandoff: Boolean = false): TunEngineInstall = checked {
         val previous =
             currentEngine ?: return@checked TunEngineInstall.RejectedUninstalled
         if (nextEngine === previous) {
@@ -447,7 +450,27 @@ internal class TunQueryScheduler(
         }
 
         currentEngine = nextEngine
-        records.values.forEach { record ->
+        val handoffQueries = mutableListOf<HandoffQuery>()
+        for (record in records.values.toList()) {
+            val unresolved = when (record.state) {
+                TunQueryState.Planning, is TunQueryState.WaitingResolution,
+                is TunQueryState.ResolutionReady, is TunQueryState.Resolving -> true
+                else -> false
+            }
+            val deadline = record.deadlineNanos
+            if (networkHandoff && unresolved && deadline != null && record.engineEpoch == previous.epoch &&
+                nextEngine.epoch.networkGeneration > previous.epoch.networkGeneration) {
+                // A fresh scheduler ID makes a late completion from the old socket harmless.
+                // The new proxy reads current filtering/egress policy before it can send.
+                val packet = record.capturedPacket()
+                terminalize(record)
+                check(nextId < Long.MAX_VALUE)
+                val id = TunQueryId(nextId++)
+                records[id] = QueryRecord(id, packet, sessionToken, nextEngine.epoch,
+                    nextEngine.epoch.engineGeneration, TunQueryState.Planning, deadline)
+                handoffQueries += HandoffQuery(id, packet, deadline)
+                continue
+            }
             if (record.engineGeneration < nextEngine.epoch.engineGeneration) {
                 when (record.state) {
                     TunQueryState.Planning -> {
@@ -463,7 +486,7 @@ internal class TunQueryScheduler(
             }
         }
         promoteWaitingResolutions()
-        TunEngineInstall.Installed(previous)
+        TunEngineInstall.Installed(previous, handoffQueries)
     }
 
     fun suppressAll(): List<ReadyDnsEngine> = checked {
@@ -923,6 +946,7 @@ internal class TunQueryScheduler(
         val engineEpoch: EngineEpoch,
         val engineGeneration: Long,
         var state: TunQueryState,
+        val deadlineNanos: Long?,
     ) {
         private val packet = capturedPacket.copyOf()
         private var replacementPacket: ByteArray? = null

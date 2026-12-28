@@ -12,6 +12,10 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import com.lavasec.app.R
+import com.lavasec.app.backup.BackupPasskeyCeremony
+import com.lavasec.app.backup.BackupPasskeyCeremonyResult
+import com.lavasec.app.backup.presentBackupPasskeyConsent
+import com.lavasec.app.backup.newBackupPasskeySalt
 import com.lavasec.app.backup.presentBackupRestorePhrase
 import com.lavasec.app.backup.presentBackupSetupPhrase
 import com.lavasec.app.backup.withBackupPromptHost
@@ -71,21 +75,34 @@ internal class NativePortableBackupFlow(
     private val activity: LavaReactActivity,
     private val source: PortableBackupSource,
     private val pending: AndroidPendingPortableBackupStore,
+    private val passkey: BackupPasskeyCeremony? = null,
 ) {
     suspend fun export(): PortableBackupResult { return try {
         authorizationRefusal()?.let { return it }
         if (!prompt { activity.presentPortableBackupExportConsent() }) return cancelled()
-        val kind = chooseKind(listOf("password", "recoveryPhrase"), export = true) ?: return cancelled()
-        val secret = if (kind == "recoveryPhrase") prompt { activity.presentBackupSetupPhrase(retireOnPause = true)?.phrase }
-            else prompt { activity.presentPortableBackupPassword(export = true) }
-        if (secret == null) return cancelled()
-        val bytes = try {
+        // Every new file has a confirmed offline recovery path. The credential sheet may
+        // pause the host, so finish it before presenting any recovery words.
+        val usePasskey = passkey != null && (prompt { activity.presentBackupPasskeyConsent(retireOnPause = true) } ?: return cancelled())
+        val material = if (usePasskey) {
             authorizationRefusal()?.let { return it }
-            val snapshot = source.capture() ?: return rejected("backup-export-unavailable")
-            withContext(Dispatchers.IO) {
-                PortableBackupFile.seal(snapshot.payload, kind, secret, Instant.now().epochSecond)
+            when (val result = checkNotNull(passkey).create(newBackupPasskeySalt())) {
+                is BackupPasskeyCeremonyResult.Obtained -> result.material
+                BackupPasskeyCeremonyResult.Cancelled -> return cancelled()
+                is BackupPasskeyCeremonyResult.Failed -> return rejected(result.reason)
             }
-        } finally { secret.fill('\u0000') }
+        } else null
+        val bytes = try {
+            if (material != null && !activity.awaitForeground()) return rejected("unauthorized")
+            authorizationRefusal()?.let { return it }
+            val secret = prompt { activity.presentBackupSetupPhrase(retireOnPause = true)?.phrase } ?: return cancelled()
+            try {
+                authorizationRefusal()?.let { return it }
+                val snapshot = source.capture() ?: return rejected("backup-export-unavailable")
+                withContext(Dispatchers.IO) {
+                    PortableBackupFile.seal(snapshot.payload, "recoveryPhrase", secret, Instant.now().epochSecond, material)
+                }
+            } finally { secret.fill('\u0000') }
+        } finally { material?.close() }
         try {
             val uri = activity.presentDocument(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
@@ -96,7 +113,11 @@ internal class NativePortableBackupFlow(
             if (!activity.awaitForeground()) return rejected("unauthorized")
             authorizationRefusal()?.let { return it }
             withContext(Dispatchers.IO) {
+                currentCoroutineContext().ensureActive()
+                check(source.publicationStillAuthorized())
                 activity.contentResolver.openOutputStream(uri, "wt")?.use { output ->
+                    currentCoroutineContext().ensureActive()
+                    check(source.publicationStillAuthorized())
                     output.write(bytes)
                     output.flush()
                 } ?: throw IllegalStateException("Document unavailable")
@@ -159,16 +180,34 @@ internal class NativePortableBackupFlow(
     private suspend fun restoreBytes(bytes: ByteArray, pendingToken: String?): PortableBackupResult {
         val envelope = withContext(Dispatchers.IO) { PortableBackupFile.decode(bytes) }
         authorizationRefusal()?.let { return it }
-        val kind = chooseKind(envelope.keySlots.map { it.kind }, export = false) ?: return cancelled()
-        val secret = if (kind == "recoveryPhrase") prompt { activity.presentBackupRestorePhrase(retireOnPause = true) }
-            else prompt { activity.presentPortableBackupPassword(export = false) }
-        if (secret == null) return cancelled()
-        val unlock = try { withContext(Dispatchers.IO) { PortableBackupFile.unlock(envelope, kind, secret) } }
-            finally { secret.fill('\u0000') }
+        val methods = envelope.keySlots.map { it.kind }.filter { it != "passkey" || passkey != null }
+            .sortedBy { it != "passkey" }
+        val kind = methods.singleOrNull() ?: chooseKind(methods) ?: return cancelled()
+        val unlock = if (kind == "passkey" && passkey != null) {
+            val slot = envelope.keySlots.single { it.kind == kind }
+            authorizationRefusal()?.let { return it }
+            when (val result = passkey.assert(requireNotNull(slot.credentialID), java.util.Base64.getDecoder().decode(slot.salt))) {
+                is BackupPasskeyCeremonyResult.Obtained -> result.material.use { material ->
+                    if (!activity.awaitForeground()) return rejected("unauthorized")
+                    authorizationRefusal()?.let { return it }
+                    withContext(Dispatchers.IO) { PortableBackupFile.unlockWithPasskey(envelope, material) }
+                }
+                BackupPasskeyCeremonyResult.Cancelled -> return cancelled()
+                is BackupPasskeyCeremonyResult.Failed -> return rejected(result.reason)
+            }
+        } else {
+            val secret = if (kind == "recoveryPhrase") prompt { activity.presentBackupRestorePhrase(retireOnPause = true) }
+                else prompt { activity.presentPortableBackupPassword(export = false) }
+            if (secret == null) return cancelled()
+            try {
+                authorizationRefusal()?.let { return it }
+                withContext(Dispatchers.IO) { PortableBackupFile.unlock(envelope, kind, secret) }
+            } finally { secret.fill('\u0000') }
+        }
         authorizationRefusal()?.let { return it }
         val before = source.capture() ?: return rejected("backup-restore-unavailable")
         val preparation = withContext(Dispatchers.IO) {
-            source.restoreOwner.prepare(unlock, BackupRecoveryMethod.RECOVERY_CODE,
+            source.restoreOwner.prepare(unlock, if (kind == "passkey") BackupRecoveryMethod.PASSKEY else BackupRecoveryMethod.RECOVERY_CODE,
                 before.library, before.preferences, before.basis)
         }
         when (preparation) {
@@ -234,15 +273,18 @@ internal class NativePortableBackupFlow(
         }
     }
 
-    private suspend fun chooseKind(kinds: List<String>, export: Boolean): String? = prompt {
+    private suspend fun chooseKind(kinds: List<String>): String? = prompt {
         withContext(Dispatchers.Main.immediate) {
             activity.withBackupPromptHost(retireOnPause = true) {
                 suspendCancellableCoroutine { continuation ->
-                    val labels = kinds.map { activity.getString(if (it == "password")
-                        R.string.portable_backup_password else R.string.backup_restore_method_recovery) }.toTypedArray()
+                    val labels = kinds.map { activity.getString(when (it) {
+                        "password" -> R.string.portable_backup_password
+                        "passkey" -> R.string.backup_restore_method_passkey
+                        else -> R.string.backup_restore_method_recovery
+                    }) }.toTypedArray()
                     var result: String? = null
                     val dialog = AlertDialog.Builder(activity)
-                        .setTitle(if (export) R.string.portable_backup_export_title else R.string.portable_backup_import_title)
+                        .setTitle(R.string.portable_backup_import_title)
                         .setSingleChoiceItems(labels, -1) { dialog, position -> result = kinds[position]; dialog.dismiss() }
                         .setNegativeButton(android.R.string.cancel, null).create()
                     dialog.setOnDismissListener { if (continuation.isActive) continuation.resume(result) }

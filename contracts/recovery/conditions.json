@@ -1,0 +1,603 @@
+{
+  "$contract": "lava-recovery-conditions",
+  "version": "1.0.0",
+  "description": "Named real-world situations. A condition is never an input to the recovery tree: each platform turns its own evidence into the facts in facts.json. `during` and `after` list the steps the tree may order, and `never` the steps it must not order for this condition alone. A hint is an extra observation that may enrich a log line only. `scenarios.decide` names the cases that prove the decisions. Timelines, with the required order and time bounds, arrive with wave R3 of plans/2026-12-27-cross-platform-recovery-ui-and-qa-feedback-scaffold-plan.md.",
+  "conditions": [
+    {
+      "id": "cellular-handover",
+      "meaning": "The phone moves between towers or radio bands.",
+      "evidence": {
+        "ios": "NWPathMonitor repeats a satisfied cellular path. The same known interface index proves the same network; anything else is a route change.",
+        "android": "The default-network callback for a NOT_VPN network reports new capabilities or link properties on the same network, or a new network."
+      },
+      "facts": [
+        "A repeat that proves the same network keeps proven service.",
+        "Otherwise the DNS service record resets."
+      ],
+      "expect": {
+        "during": [
+          "none",
+          "checkDNS",
+          "verifyTunnelDNS",
+          "restart"
+        ],
+        "after": [
+          "none"
+        ],
+        "statuses": [
+          "healthy",
+          "rechecking",
+          "healthy"
+        ],
+        "never": [
+          "reconnect"
+        ]
+      },
+      "scenarios": {
+        "decide": [
+          "lifecycle-and-path.wifi-in-airplane-mode-needs-fresh-proof",
+          "lifecycle-and-path.chained-return-needs-tunnel-proof",
+          "lost-service.confirmed-device-restarts"
+        ]
+      },
+      "note": "When the route changed, the same restart rule as wifi-to-cellular-switch. A repeat that proves the same network never restarts."
+    },
+    {
+      "id": "wifi-to-cellular-switch",
+      "meaning": "The phone leaves Wi-Fi and continues on cellular.",
+      "evidence": {
+        "ios": "NWPathMonitor reports a satisfied path of another kind.",
+        "android": "The default-network callback for a NOT_VPN network reports a new cellular network."
+      },
+      "facts": [
+        "A callback with a changed route retires path-scoped evidence and resets the DNS service record."
+      ],
+      "expect": {
+        "during": [
+          "checkDNS",
+          "verifyTunnelDNS",
+          "restart"
+        ],
+        "after": [
+          "none"
+        ],
+        "statuses": [
+          "healthy",
+          "rechecking",
+          "healthy"
+        ],
+        "never": [
+          "reconnect"
+        ]
+      },
+      "scenarios": {
+        "decide": [
+          "lifecycle-and-path.wifi-in-airplane-mode-needs-fresh-proof",
+          "lifecycle-and-path.wifi-in-airplane-mode-served",
+          "lost-service.confirmed-device-restarts"
+        ]
+      },
+      "note": "A restart is allowed only for Device DNS addresses that were read on the earlier route, and only where the platform needs one to read them again."
+    },
+    {
+      "id": "cellular-to-wifi-switch",
+      "meaning": "The phone joins Wi-Fi from cellular.",
+      "evidence": {
+        "ios": "NWPathMonitor reports a satisfied path of another kind.",
+        "android": "The default-network callback for a NOT_VPN network reports a new Wi-Fi network."
+      },
+      "facts": [
+        "A callback with a changed route retires path-scoped evidence and resets the DNS service record."
+      ],
+      "expect": {
+        "during": [
+          "checkDNS",
+          "verifyTunnelDNS",
+          "restart"
+        ],
+        "after": [
+          "none"
+        ],
+        "statuses": [
+          "healthy",
+          "rechecking",
+          "healthy"
+        ],
+        "never": [
+          "reconnect"
+        ]
+      },
+      "scenarios": {
+        "decide": [
+          "lifecycle-and-path.wifi-in-airplane-mode-needs-fresh-proof",
+          "lost-service.confirmed-device-restarts",
+          "lost-service.device-read-on-this-route-rechecks"
+        ]
+      },
+      "note": "The same restart rule as wifi-to-cellular-switch."
+    },
+    {
+      "id": "flapping-edge-wifi",
+      "meaning": "Wi-Fi at the edge of its range comes and goes.",
+      "evidence": {
+        "ios": "NWPathMonitor alternates between satisfied and unsatisfied, or repeats.",
+        "android": "The default-network callback for a NOT_VPN network reports lost and available networks in turn."
+      },
+      "facts": [
+        "Each loss and each route change retires path-scoped evidence.",
+        "A repeat that proves nothing leaves the answer in doubt."
+      ],
+      "expect": {
+        "during": [
+          "waitForPath",
+          "checkDNS",
+          "verifyTunnelDNS"
+        ],
+        "after": [
+          "none"
+        ],
+        "statuses": [
+          "network-unavailable",
+          "rechecking",
+          "healthy"
+        ],
+        "never": [
+          "reconnect"
+        ]
+      },
+      "scenarios": {
+        "decide": [
+          "lifecycle-and-path.no-path-waits-for-network",
+          "service-and-doubt.doubt-repeated-path",
+          "service-and-doubt.first-doubt-sets-the-bound"
+        ]
+      }
+    },
+    {
+      "id": "same-ssid-roaming",
+      "meaning": "The phone moves between access points that share a name.",
+      "evidence": {
+        "ios": "NWPathMonitor repeats a satisfied Wi-Fi path, often on the same interface index. It cannot tell a roam from a repeat.",
+        "android": "The default-network callback for a NOT_VPN network may report changed link properties on the same network."
+      },
+      "facts": [
+        "The answer stays in use, in doubt, while one check proves it again."
+      ],
+      "expect": {
+        "during": [
+          "none",
+          "checkDNS",
+          "verifyTunnelDNS"
+        ],
+        "after": [
+          "none"
+        ],
+        "statuses": [
+          "healthy"
+        ],
+        "never": [
+          "restart",
+          "reconnect"
+        ]
+      },
+      "scenarios": {
+        "decide": [
+          "service-and-doubt.doubt-repeated-path",
+          "service-and-doubt.doubt-repeated-path-chained",
+          "service-and-doubt.answer-clears-doubt"
+        ]
+      }
+    },
+    {
+      "id": "wifi-internet-blackhole",
+      "meaning": "Wi-Fi is connected but its internet or DNS path is dead.",
+      "evidence": {
+        "ios": "NWPathMonitor still reports a satisfied path. Only unanswered questions show the fault.",
+        "android": "The default-network callback for a NOT_VPN network may lose the validated capability, which is a hint. Only unanswered questions show the fault."
+      },
+      "facts": [
+        "The path stays satisfied.",
+        "A client lookup goes unserved and its check fails, so service is lost."
+      ],
+      "expect": {
+        "during": [
+          "checkDNS",
+          "verifyTunnelDNS",
+          "checkTunnelDNS",
+          "waitForUpstream"
+        ],
+        "after": [
+          "none"
+        ],
+        "statuses": [
+          "recovering",
+          "healthy"
+        ],
+        "never": [
+          "reconnect"
+        ]
+      },
+      "scenarios": {
+        "decide": [
+          "lost-service.silent-remote-waits-for-upstream",
+          "lost-service.device-read-on-this-route-rechecks",
+          "lost-service.no-failure-evidence-rechecks"
+        ]
+      },
+      "hints": {
+        "android": [
+          "NET_CAPABILITY_VALIDATED"
+        ]
+      }
+    },
+    {
+      "id": "airplane-mode-recovery",
+      "meaning": "Every radio goes off and comes back.",
+      "evidence": {
+        "ios": "NWPathMonitor reports an unsatisfied path. iOS cannot tell Airplane Mode from no coverage.",
+        "android": "There is no eligible NOT_VPN network."
+      },
+      "facts": [
+        "pathSatisfied is false.",
+        "Path-scoped evidence is retired and the DNS service record resets.",
+        "With Wi-Fi on in Airplane Mode the path is satisfied and service needs fresh proof."
+      ],
+      "expect": {
+        "during": [
+          "waitForPath"
+        ],
+        "after": [
+          "checkDNS",
+          "verifyTunnelDNS",
+          "restart",
+          "none"
+        ],
+        "statuses": [
+          "network-unavailable",
+          "rechecking",
+          "healthy"
+        ],
+        "never": [
+          "reconnect"
+        ]
+      },
+      "scenarios": {
+        "decide": [
+          "lifecycle-and-path.no-path-waits-for-network",
+          "lifecycle-and-path.no-path-outranks-spent-budget",
+          "lifecycle-and-path.no-path-chained",
+          "lifecycle-and-path.wifi-in-airplane-mode-needs-fresh-proof",
+          "lifecycle-and-path.wifi-in-airplane-mode-served",
+          "lifecycle-and-path.chained-return-needs-tunnel-proof",
+          "lost-service.confirmed-device-restarts"
+        ]
+      },
+      "note": "After the return, the same restart rule as wifi-to-cellular-switch.",
+      "hints": {
+        "android": [
+          "Settings.Global.AIRPLANE_MODE_ON"
+        ]
+      }
+    },
+    {
+      "id": "elevator-signal-loss",
+      "meaning": "The signal drops at once and returns in part.",
+      "evidence": {
+        "ios": "NWPathMonitor reports an unsatisfied path, sometimes late.",
+        "android": "The default-network callback for a NOT_VPN network reports a lost network, sometimes late."
+      },
+      "facts": [
+        "Until the path callback, unanswered questions are the only evidence.",
+        "Then the same facts as airplane-mode-recovery."
+      ],
+      "expect": {
+        "during": [
+          "waitForPath",
+          "checkDNS",
+          "verifyTunnelDNS",
+          "waitForUpstream"
+        ],
+        "after": [
+          "none"
+        ],
+        "statuses": [
+          "recovering",
+          "network-unavailable",
+          "rechecking",
+          "healthy"
+        ],
+        "never": [
+          "reconnect"
+        ]
+      },
+      "scenarios": {
+        "decide": [
+          "lifecycle-and-path.no-path-from-live-monitor",
+          "lifecycle-and-path.chained-offline-waits-for-network",
+          "lifecycle-and-path.wifi-in-airplane-mode-needs-fresh-proof"
+        ]
+      }
+    },
+    {
+      "id": "deprioritized-low-bandwidth",
+      "meaning": "Cellular is slow or congested.",
+      "evidence": {
+        "ios": "NWPathMonitor reports a satisfied path. Answer times and late replies show the fault.",
+        "android": "The default-network callback for a NOT_VPN network reports a usable network. Answer times and late replies show the fault."
+      },
+      "facts": [
+        "A late reply doubts the answer in use.",
+        "Three slow answers in a row are reported as slow DNS."
+      ],
+      "expect": {
+        "during": [
+          "none",
+          "checkDNS",
+          "verifyTunnelDNS"
+        ],
+        "after": [
+          "none"
+        ],
+        "statuses": [
+          "dns-slow",
+          "healthy"
+        ],
+        "never": [
+          "restart",
+          "reconnect"
+        ]
+      },
+      "scenarios": {
+        "decide": [
+          "service-and-doubt.doubt-late-reply",
+          "service-and-doubt.slow-dns",
+          "service-and-doubt.slow-dns-below-threshold",
+          "resolver-severity.slow-on-this-network"
+        ]
+      }
+    },
+    {
+      "id": "low-data-mode-constrained",
+      "meaning": "The system marks the network as constrained.",
+      "evidence": {
+        "ios": "NWPathMonitor reports isConstrained on a satisfied path.",
+        "android": "Data Saver restricts background use of a metered network."
+      },
+      "facts": [
+        "The path stays satisfied. The constraint is not a fact the tree reads."
+      ],
+      "expect": {
+        "during": [
+          "none",
+          "checkDNS",
+          "verifyTunnelDNS"
+        ],
+        "after": [
+          "none"
+        ],
+        "statuses": [
+          "healthy"
+        ],
+        "never": [
+          "restart",
+          "reconnect"
+        ]
+      },
+      "scenarios": {
+        "decide": [
+          "service-and-doubt.doubt-late-reply",
+          "service-and-doubt.answer-clears-doubt"
+        ]
+      },
+      "hints": {
+        "ios": [
+          "NWPath.isConstrained"
+        ],
+        "android": [
+          "ConnectivityManager.getRestrictBackgroundStatus"
+        ]
+      }
+    },
+    {
+      "id": "ipv6-only-nat64",
+      "meaning": "The network has no IPv4 and translates.",
+      "evidence": {
+        "ios": "NWPathMonitor reports a satisfied path without IPv4 support.",
+        "android": "The default-network callback for a NOT_VPN network reports link properties with a NAT64 prefix."
+      },
+      "facts": [
+        "The path stays satisfied. Address family is an egress matter, not a fact the tree reads."
+      ],
+      "expect": {
+        "during": [
+          "none",
+          "checkDNS",
+          "verifyTunnelDNS"
+        ],
+        "after": [
+          "none"
+        ],
+        "statuses": [
+          "healthy"
+        ],
+        "never": [
+          "restart",
+          "reconnect"
+        ]
+      },
+      "scenarios": {
+        "decide": [
+          "service-and-doubt.primary-served",
+          "service-and-doubt.nothing-known"
+        ]
+      },
+      "hints": {
+        "ios": [
+          "NWPath.supportsIPv4"
+        ],
+        "android": [
+          "LinkProperties.getNat64Prefix"
+        ]
+      }
+    },
+    {
+      "id": "mtu-doq-fragmentation",
+      "meaning": "Large encrypted DNS packets are lost.",
+      "evidence": {
+        "ios": "NWPathMonitor reports a satisfied path. One transport goes unanswered.",
+        "android": "The default-network callback for a NOT_VPN network reports a usable network. One transport goes unanswered."
+      },
+      "facts": [
+        "The selected resolver goes unanswered while a fallback, if there is one, answers."
+      ],
+      "expect": {
+        "during": [
+          "checkDNS",
+          "waitForUpstream"
+        ],
+        "after": [
+          "none"
+        ],
+        "statuses": [
+          "recovering",
+          "encrypted-fallback",
+          "device-dns-fallback",
+          "healthy"
+        ],
+        "never": [
+          "restart"
+        ]
+      },
+      "scenarios": {
+        "decide": [
+          "lost-service.silent-remote-waits-for-upstream",
+          "service-and-doubt.encrypted-fallback-served",
+          "resolver-severity.encrypted-fallback-covers"
+        ]
+      }
+    },
+    {
+      "id": "captive-portal-rejoin",
+      "meaning": "Wi-Fi that needs a sign-in, or that answers DNS itself.",
+      "evidence": {
+        "ios": "NWPathMonitor reports a satisfied path. Encrypted DNS goes unanswered and Device DNS answers.",
+        "android": "The default-network callback for a NOT_VPN network reports a usable network. The captive portal capability is a hint."
+      },
+      "facts": [
+        "The path stays satisfied.",
+        "Device DNS read on this route is never a reason to restart, so the sign-in page keeps working."
+      ],
+      "expect": {
+        "during": [
+          "checkDNS",
+          "waitForUpstream"
+        ],
+        "after": [
+          "checkDNS",
+          "verifyTunnelDNS",
+          "none"
+        ],
+        "statuses": [
+          "recovering",
+          "device-dns-fallback",
+          "healthy"
+        ],
+        "never": [
+          "restart"
+        ]
+      },
+      "scenarios": {
+        "decide": [
+          "lost-service.device-read-on-this-route-rechecks",
+          "lost-service.device-read-on-this-route-ignores-spent-budget",
+          "service-and-doubt.device-fallback-served"
+        ]
+      },
+      "hints": {
+        "android": [
+          "NET_CAPABILITY_CAPTIVE_PORTAL"
+        ]
+      }
+    },
+    {
+      "id": "boot-late-connectivity",
+      "meaning": "The device starts before it has a network.",
+      "evidence": {
+        "ios": "The provider starts from Connect On Demand with an unsatisfied path, or route discovery cannot finish.",
+        "android": "The always-on service starts with no eligible network."
+      },
+      "facts": [
+        "startupPhase is set until setup completes.",
+        "Without a path, waiting for the network comes first."
+      ],
+      "expect": {
+        "during": [
+          "waitForPath",
+          "checkDNS"
+        ],
+        "after": [
+          "changeMode",
+          "reconnect",
+          "none"
+        ],
+        "statuses": [
+          "network-setup-pending",
+          "network-setup-blocked",
+          "healthy"
+        ],
+        "never": [
+          "restart"
+        ]
+      },
+      "scenarios": {
+        "decide": [
+          "startup-and-transitions.startup-waitingForDNSRoutes",
+          "startup-and-transitions.startup-without-path-waits",
+          "startup-and-transitions.startup-blocked-asks-user",
+          "startup-and-transitions.boot-proceeds"
+        ]
+      }
+    },
+    {
+      "id": "captive-sign-in",
+      "meaning": "A captive network before the user signs in.",
+      "evidence": {
+        "ios": "NWPathMonitor reports a satisfied path. No resolver but the network's own answers.",
+        "android": "The default-network callback for a NOT_VPN network reports a network without the validated capability."
+      },
+      "facts": [
+        "Service is lost, or served by Device DNS.",
+        "No restart can sign the user in."
+      ],
+      "expect": {
+        "during": [
+          "checkDNS",
+          "verifyTunnelDNS",
+          "waitForUpstream"
+        ],
+        "after": [
+          "none"
+        ],
+        "statuses": [
+          "recovering",
+          "device-dns-fallback",
+          "healthy"
+        ],
+        "never": [
+          "restart"
+        ]
+      },
+      "scenarios": {
+        "decide": [
+          "lost-service.device-read-on-this-route-rechecks",
+          "lost-service.no-failure-evidence-rechecks"
+        ]
+      },
+      "hints": {
+        "android": [
+          "NET_CAPABILITY_CAPTIVE_PORTAL"
+        ]
+      }
+    }
+  ]
+}

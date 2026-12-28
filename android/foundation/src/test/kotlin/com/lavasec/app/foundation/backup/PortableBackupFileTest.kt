@@ -47,11 +47,11 @@ class PortableBackupFileTest {
             file.replaceFirst("{", "{\"unexpected\":true,"),
             file.replaceFirst("{", "{\"formatVersion\":1,"),
             "[".repeat(40) + "0" + "]".repeat(40),
-            file.replace("\"formatVersion\":1", "\"formatVersion\":1.0"),
+            file.replace("\"formatVersion\":2", "\"formatVersion\":2.0"),
         )
         malicious.forEach { candidate -> assertThrows(IllegalArgumentException::class.java) { PortableBackupFile.decode(candidate.toByteArray()) } }
         assertThrows(PortableBackupVersionException::class.java) {
-            PortableBackupFile.decode(file.replace("\"formatVersion\":1", "\"formatVersion\":2").toByteArray())
+            PortableBackupFile.decode(file.replace("\"formatVersion\":2", "\"formatVersion\":3").toByteArray())
         }
     }
 
@@ -107,5 +107,36 @@ class PortableBackupFileTest {
         val unlocked = PortableBackupFile.unlock(PortableBackupFile.decode(
             PortableBackupFile.seal(payload, "password", secret, 2)), "password", secret)
         assertEquals(payload, (unlocked as BackupRestoreUnlock.Unlocked).payload)
+    }
+
+    @Test fun `v2 binds both recovery methods and metadata without depending on an account`() {
+        val salt = ByteArray(32) { 1 }
+        val output = ByteArray(32) { 2 }
+        BackupPasskeyMaterial(output, salt, "Y3JlZGVudGlhbA").use { passkey ->
+            val file = PortableBackupFile.seal(payload, "recoveryPhrase", secret, 42, passkey)
+            val envelope = PortableBackupFile.decode(file)
+            assertEquals(2, envelope.envelopeVersion)
+            assertFalse(file.toString(Charsets.UTF_8).contains(Base64.getEncoder().encodeToString(output)))
+            assertEquals(payload, (PortableBackupFile.unlockWithPasskey(envelope, passkey) as BackupRestoreUnlock.Unlocked).payload)
+            assertEquals(payload, (PortableBackupFile.unlock(envelope, "recoveryPhrase", secret) as BackupRestoreUnlock.Unlocked).payload)
+            for (changed in listOf(envelope.copy(createdAtEpochSeconds = 43),
+                    envelope.copy(keySlots = envelope.keySlots.take(1)), envelope.copy(keySlots = envelope.keySlots.reversed()),
+                    envelope.copy(envelopeVersion = 1, keySlots = envelope.keySlots.take(1)))) {
+                assertEquals(BackupRestoreUnlock.CorruptPayload, PortableBackupFile.unlock(changed, "recoveryPhrase", secret))
+            }
+            assertThrows(IllegalArgumentException::class.java) { PortableBackupFile.encode(envelope.copy(keySlots = envelope.keySlots.takeLast(1))) }
+            BackupPasskeyMaterial(output, salt, "YQ").use { wrong ->
+                assertEquals(BackupRestoreUnlock.WrongSecret, PortableBackupFile.unlockWithPasskey(envelope, wrong))
+            }
+        }
+    }
+
+    @Test fun `previously exported v1 password and recovery files still open`() {
+        for (kind in listOf("password", "recoveryPhrase")) {
+            val v1 = BackupEnvelopeCrypto.seal(BackupPayloadJson.encode(payload).toByteArray(), mapOf(kind to secret), 1)
+            val decoded = PortableBackupFile.decode(PortableBackupFile.encode(v1))
+            assertEquals(1, decoded.envelopeVersion)
+            assertEquals(payload, (PortableBackupFile.unlock(decoded, kind, secret) as BackupRestoreUnlock.Unlocked).payload)
+        }
     }
 }

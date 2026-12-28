@@ -287,6 +287,10 @@ internal class ChainedDnsPolicy(
         }
     }
 
+    /** An answer that Lava owns. It is not a filter decision, so it leaves no Activity or evidence. */
+    fun localResponse(datagram: ChainedInnerUdpPacket, payload: ByteArray): ChainedDnsResponse =
+        reply { Completed(datagram.responseWith(payload), null, emptyList()) }
+
     private fun unavailable(datagram: ChainedInnerUdpPacket): Completed? =
         DnsMessage.servfailResponse(datagram.payload)?.let {
             Completed(

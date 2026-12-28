@@ -26,6 +26,16 @@ class NativeActivityShareCardsTest {
     private fun issue(owner: NativeActivityShareCards, days: Long = 1) = owner.issue(owner.begin(), authority, policy, "en", zone,
         command(days), summary, 29, today)!!
 
+    @Test fun `rate and count cards carry the selected native bucket series`() {
+        val owner = NativeActivityShareCards()
+        val buckets = org.json.JSONArray().put(org.json.JSONObject().put("blocked", 9))
+        for (chart in listOf("rate", "counts")) {
+            val grant = owner.issue(owner.begin(), authority, policy, "en", zone, command().copy(chart = chart),
+                summary.copy(buckets = buckets), 29, today)!!
+            assertEquals(chart, grant.content.getString("chart"))
+            assertEquals(9, grant.content.getJSONArray("buckets").getJSONObject(0).getInt("blocked"))
+        }
+    }
     @Test fun `native totals and range facts own copy instead of caller period`() {
         val owner = NativeActivityShareCards()
         assertEquals("today", issue(owner).content.getString("period"))

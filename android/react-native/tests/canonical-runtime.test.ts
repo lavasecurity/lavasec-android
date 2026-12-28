@@ -147,7 +147,27 @@ test('Guard never affirms stale, errored, establishing, or setup-recovery state'
   expect(projectAndroidSnapshot(setup).protection).toMatchObject({materialIntent:'rest',actionTone:'affirmative'});
   for(const patch of [{foreground:false},{onboardingAvailable:false},{onboardingRecoveryRequired:true},{onboardingReconstructionInFlight:true}])
     expect(projectAndroidSnapshot({...setup,...patch}).protection).toMatchObject({materialIntent:'unknown',actionTone:'recovery'});
-  expect(projectAndroidSnapshot({...healthy,protection:{...healthy.protection,action:'reconnect'}}).protection).toMatchObject({materialIntent:'affirmed',actionTone:'recovery'});
+  expect(projectAndroidSnapshot({...healthy,protection:{...healthy.protection,action:'reconnect'}}).protection)
+    .toMatchObject({materialIntent:'affirmed',actionTone:'recovery'});
+});
+test('only Reconnect gets a second control, and a running command keeps the controls it was accepted on',()=>{
+  const guard=(protection:Partial<ProductSnapshot['protection']>)=>projectAndroidSnapshot({...productFixture,
+    protection:{...productFixture.protection,lifecycle:'protected',connectivity:'needs_reconnect',error:null,...protection}} as ProductSnapshot).protection;
+  expect(guard({action:'reconnect'})).toMatchObject({action:'Reconnect',actionLayout:'reconnectAndTurnOff',actionTone:'recovery'});
+  for(const action of ['turnOn','turnOff','resume','settings',null] as const)expect(guard({action}).actionLayout).toBe('single');
+  const accepted={lifecycle:'attention',connectivity:'unavailable',action:'reconnect' as const};
+  const moving={lifecycle:'starting',connectivity:'unavailable',action:'turnOff' as const,accepted};
+  expect(guard({...moving,commandInFlight:true})).toMatchObject({materialIntent:'unresolved',
+    action:'Reconnect',actionLayout:'reconnectAndTurnOff',actionTone:'recovery'});
+  expect(guard({...moving,commandInFlight:false})).toMatchObject({action:'Turn off protection',actionLayout:'single',actionTone:'quiet'});
+  expect(projectAndroidSnapshot({...productFixture,onboardingRequired:true,
+    protection:{...productFixture.protection,action:'reconnect'}} as ProductSnapshot).protection.actionLayout).toBe('single');
+});
+test.each(['reconnect','turnOff'] as const)('the %s control names its own command to the native owner',async blockedAction=>{
+  port.getSnapshot.mockResolvedValue(JSON.stringify({...productFixture,revision,protection:{...productFixture.protection,action:'reconnect'}}));
+  await androidRuntime.getSnapshot();
+  await androidRuntime.command(JSON.stringify({type:'protection.toggle',blockedAction}));
+  expect(JSON.parse(port.command.mock.calls[0][0])).toMatchObject({type:'protection.toggle',action:blockedAction});
 });
 test('forwards the current native action and generation for protection',async()=>{
   await androidRuntime.getSnapshot();

@@ -37,13 +37,11 @@ test.each(['total','counts','rate'])('the %s chart exposes only supported export
   fireEvent.press(screen.getByRole('button',{name:chart.toUpperCase()}));
   const exportAction=()=>mockToolbar.unstable_headerRightItems().find((item:any)=>item.title==='Export').onPress();
   await act(async()=>exportAction());
-  expect(mockChoose).toHaveBeenLastCalledWith(chart==='total');
+  expect(mockChoose).toHaveBeenLastCalledWith(true);
   expect(mockChart).not.toHaveBeenCalled();
   for(const choice of ['diagnostics','logs']){
     mockChoice=choice;await act(async()=>exportAction());
   }
   expect(mockDiagnostics).toHaveBeenCalledTimes(1);expect(mockLogs).toHaveBeenCalledTimes(1);
-  if(chart==='total'){
-    mockChoice='chart';await act(async()=>exportAction());expect(mockChart).toHaveBeenCalledTimes(1);
-  }
+  mockChoice='chart';await act(async()=>exportAction());expect(mockChart).toHaveBeenCalledTimes(1);
 });

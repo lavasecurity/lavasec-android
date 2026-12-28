@@ -29,6 +29,7 @@ internal class BoundedTunRuntime(
     private val observer: TunRuntimeObserver,
     dispatcher: CoroutineDispatcher,
     private val capacities: TunRuntimeCapacities = TunRuntimeCapacities.Production,
+    private val clock: MonotonicClock = SystemMonotonicClock,
 ) {
     private val lock = ReentrantLock()
     private val scopeJob = SupervisorJob()
@@ -136,7 +137,7 @@ internal class BoundedTunRuntime(
         terminate(failure = null)
     }
 
-    suspend fun replaceEngine(nextEngine: ReadyDnsEngine): Boolean {
+    suspend fun replaceEngine(nextEngine: ReadyDnsEngine, networkHandoff: Boolean = false): Boolean {
         val lifecycle = registerReplacementLifecycle()
         val attempt = try {
             registerProposalAttempt(nextEngine)
@@ -185,11 +186,12 @@ internal class BoundedTunRuntime(
                     when (
                         val install = checkNotNull(scheduler) {
                             "runtime has not been started"
-                        }.installReplacement(nextEngine)
+                        }.installReplacement(nextEngine, networkHandoff)
                     ) {
                         is TunEngineInstall.Installed -> {
                             ReplacementDecision.Installed(
                                 claimEngineCloseOwnership(install.priorEngine),
+                                install.handoffQueries,
                             )
                         }
                         TunEngineInstall.RejectedAlreadyCurrent ->
@@ -207,7 +209,17 @@ internal class BoundedTunRuntime(
             return when (decision) {
                 is ReplacementDecision.Installed -> {
                     wakeAfterSchedulerTransition()
-                    closeOwnedEngine(decision.priorClose)?.let { throw it }
+                    try {
+                        for (query in decision.handoffQueries) {
+                            planPacket(query.packet, PlanningOwner(query.id, nextEngine, query.deadlineNanos),
+                                readerOwned = false)
+                        }
+                    } catch (failure: Throwable) {
+                        terminate(ProtectionFailure.DependencyUnavailable)
+                        throw failure
+                    } finally {
+                        closeOwnedEngine(decision.priorClose)?.let { throw it }
+                    }
                     true
                 }
                 ReplacementDecision.RejectedCloseProposal -> {
@@ -353,16 +365,22 @@ internal class BoundedTunRuntime(
                     currentScheduler.releaseReaderPermit()
                     null
                 } else {
+                    val deadline = ResolverExecutionBudget.clientDeadline(clock)
                     PlanningOwner(
-                        id = currentScheduler.beginPlanning(packet, engine),
+                        deadlineNanos = deadline,
+                        id = currentScheduler.beginPlanning(packet, engine, deadline),
                         engine = engine,
                     )
                 }
             }
         } ?: return
 
+        planPacket(packet, planning, readerOwned = true)
+    }
+
+    private fun planPacket(packet: ByteArray, planning: PlanningOwner, readerOwned: Boolean) {
         val plan = try {
-            planning.engine.proxy.plan(packet, planning.engine)
+            planning.engine.proxy.plan(packet, planning.engine, planning.deadlineNanos)
         } catch (_: Throwable) {
             handlePlanningFailure(planning.id)
             return
@@ -370,7 +388,7 @@ internal class BoundedTunRuntime(
 
         val commit = lock.withLock {
             checkNotNull(scheduler).commitPlan(planning.id, plan).also {
-                if (it is TunPlanCommit.AwaitWriterCapacity) {
+                if (readerOwned && it is TunPlanCommit.AwaitWriterCapacity) {
                     check(readerWriterCapacityBlock == null) {
                         "the sole reader already retains a writer-capacity intent"
                     }
@@ -385,11 +403,11 @@ internal class BoundedTunRuntime(
             is TunPlanCommit.ReplacementOwned,
             TunPlanCommit.Suppressed,
             -> wakeAfterSchedulerTransition()
-            is TunPlanCommit.RejectOverloaded -> rejectOverloaded(commit)
+            is TunPlanCommit.RejectOverloaded -> rejectOverloaded(commit, readerOwned)
         }
     }
 
-    private fun rejectOverloaded(commit: TunPlanCommit.RejectOverloaded) {
+    private fun rejectOverloaded(commit: TunPlanCommit.RejectOverloaded, readerOwned: Boolean) {
         val result = try {
             commit.plan.engine.proxy.rejectOverloaded(commit.plan)
         } catch (_: Throwable) {
@@ -398,7 +416,7 @@ internal class BoundedTunRuntime(
         }
         lock.withLock {
             checkNotNull(scheduler).commitOverload(commit.id, result).also {
-                if (it is TunPlanCommit.AwaitWriterCapacity) {
+                if (readerOwned && it is TunPlanCommit.AwaitWriterCapacity) {
                     check(readerWriterCapacityBlock == null) {
                         "the sole reader already retains a writer-capacity intent"
                     }
@@ -776,6 +794,7 @@ internal class BoundedTunRuntime(
     private data class PlanningOwner(
         val id: TunQueryId,
         val engine: ReadyDnsEngine,
+        val deadlineNanos: Long,
     )
 
     private data class ReaderReservation(
@@ -822,6 +841,7 @@ internal class BoundedTunRuntime(
     private sealed interface ReplacementDecision {
         data class Installed(
             val priorClose: EngineCloseOwnership,
+            val handoffQueries: List<HandoffQuery>,
         ) : ReplacementDecision
         data object RejectedCloseProposal : ReplacementDecision
         data object RejectedCloseAlreadyOwned : ReplacementDecision

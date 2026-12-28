@@ -91,6 +91,7 @@ class AndroidProductActivityPort(
             ProductReadResult.Available(
                 ActivitySummary(
                     digest = ActivityDigest(
+                        buckets = snapshot.summary.buckets,
                         allowedCount = snapshot.summary.allowedCount,
                         blockedCount = snapshot.summary.blockedCount,
                         localProtectionUptimeMillis = snapshot.summary.localProtectionUptimeMillis,

@@ -39,7 +39,8 @@
   {"name":"empty middle label","input":"www..example.com","normalized":null,"error":"INVALID_LABEL"},
   {"name":"leading hyphen","input":"-bad.example.com","normalized":null,"error":"INVALID_LABEL"},
   {"name":"trailing hyphen","input":"bad-.example.com","normalized":null,"error":"INVALID_LABEL"},
-  {"name":"non alphanumeric","input":"bad_name.example.com","normalized":null,"error":"INVALID_LABEL"}
+  {"name":"underscore","input":"good_name.example.com","normalized":"good_name.example.com","error":null},
+  {"name":"non alphanumeric","input":"bad!name.example.com","normalized":null,"error":"INVALID_LABEL"}
   ,{"name":"leading combining mark is invalid IDNA","input":"̈a.example","normalized":null,"error":"INVALID_LABEL"}
   ,{"name":"joiner is invalid IDNA","input":"a‍b.example","normalized":null,"error":"INVALID_LABEL"}
   ,{"name":"mixed bidi Hebrew then Latin rejects","input":"אa.example","normalized":null,"error":"INVALID_LABEL"}

@@ -141,28 +141,23 @@ class NativeProductBridgeTest {
             custody.contains("stored.identity.generation == visit.configurationGeneration"))
     }
 
-    @Test fun `the restore flow re-authorizes after each native dialog and before publication`() {
-        val source = File("src/main/kotlin/com/lavasec/app/reactnative/NativeProductBridge.kt")
-        assertTrue("bridge source missing at ${source.absolutePath}", source.isFile)
-        val text = source.readText()
-        val start = text.indexOf("private suspend fun executeBackupRestoreFlow")
-        assertTrue("restore flow not found", start >= 0)
-        val end = text.indexOf("private fun backupRestoreRefusalReason", start)
-        val flow = text.substring(start, end)
-
-        // The phrase dialog pauses the activity and resets the App Settings grant, so the grant must
-        // be re-checked after it returns and before anything is downloaded/decrypted.
-        val phraseDialog = flow.indexOf("presentBackupRestorePhrase()")
-        val unlock = flow.indexOf("backupRestoreUnlockSource.unlock", phraseDialog)
-        val afterPhrase = flow.indexOf("authorizeCommand", phraseDialog)
-        assertTrue("re-authorize after the phrase dialog", afterPhrase in phraseDialog until unlock)
-
-        // The review dialog does the same, and the publish edge is the last chance to reject a stale
-        // grant before `confirm` mutates the live library and logging settings.
-        val reviewDialog = flow.indexOf("presentBackupRestoreReview(", phraseDialog)
-        val confirm = flow.indexOf("backupRestoreOwner.confirm(", reviewDialog)
-        val afterReview = flow.indexOf("authorizeCommand", reviewDialog)
-        assertTrue("re-authorize after the review dialog", afterReview in reviewDialog until confirm)
+    @Test fun `portable restore reauthorizes secrets and commit without an account or automatic upload`() {
+        val directory = File("src/main/kotlin/com/lavasec/app/reactnative")
+        val bridge = File(directory, "NativeProductBridge.kt").readText()
+        assertTrue(bridge.contains("NativePortableBackupFlow(activity"))
+        for (retired in listOf("SupabaseBackupCloud", "BackupAutomaticUploadCoordinator", "executeAccountCommand",
+            "application.accountBackend", "executeBackupRestoreFlow", "executeBackupSetupFlow")) {
+            assertFalse(retired, bridge.contains(retired))
+        }
+        val flow = File(directory, "NativePortableBackupFlow.kt").readText()
+        for ((prompt, action) in listOf("presentBackupRestorePhrase(retireOnPause" to "PortableBackupFile.unlock(",
+            "passkey.assert(" to "PortableBackupFile.unlockWithPasskey(",
+            "presentPortableBackupRestoreReview(summary" to "source.restoreOwner.confirm(")) {
+            val start = flow.indexOf(prompt)
+            val end = flow.indexOf(action, start)
+            assertTrue(prompt, start >= 0 && end > start)
+            assertTrue(prompt, flow.indexOf("authorizationRefusal()", start) in start until end)
+        }
     }
 
     @Test fun `every changed filter draft reaches Review before any durable mutation`() {

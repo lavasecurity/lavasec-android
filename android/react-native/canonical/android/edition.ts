@@ -19,7 +19,7 @@ export function validateAndroidEdition(value:unknown):asserts value is AndroidEd
   const edition=value as Record<string,unknown>;
   if(edition.id!=='play'&&edition.id!=='foss')throw new TypeError('Invalid Android edition');
   const foss=edition.id==='foss';
-  const expected={accounts:!foss,cloudBackup:!foss,purchases:!foss,localFeaturesUnlocked:foss,portableBackup:true,nativeSupport:!foss};
+  const expected={accounts:false,cloudBackup:false,purchases:!foss,localFeaturesUnlocked:foss,portableBackup:true,nativeSupport:!foss};
   if(Object.keys(edition).some(key=>key!=='id'&&!(key in expected))||
      Object.entries(expected).some(([key,enabled])=>edition[key]!==enabled))throw new TypeError('Invalid Android edition capabilities');
 }

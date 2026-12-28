@@ -2,8 +2,8 @@
 
 Android renders an actual static weight **350**, optical size 24, grade 0.
 Unfilled and filled outlines are separate fonts; application text weights never
-synthesize icon strokes. The subset contains 108 glyphs (155 semantic aliases)
-and occupies about 48 KiB. Lava's authored Guardian and brand artwork stay separate.
+synthesize icon strokes. The subset contains 110 glyphs (159 semantic aliases)
+and occupies about 47 KiB. Lava's authored Guardian and brand artwork stay separate.
 
 Source: Google Material Design Icons, commit
 `49d4db35df873165d6bd6ba09b063c7dafbac2f4`, Apache 2.0.

@@ -488,13 +488,38 @@ class FilterArtifactPipelineTest {
             )
             try {
                 assertEquals(protected.flatMap { listOf(it, "child.$it") }.toSet().size + 1, prepared.blockRuleCount)
-                assertEquals(5, prepared.identity.parserRulesVersion)
+                assertEquals(6, prepared.identity.parserRulesVersion)
                 FilterArtifact.open(prepared.file, prepared.sha256).use { artifact ->
                     for (domain in protected) {
                         assertEquals(domain, FilterDecisionReason.BLOCKLIST, artifact.snapshot.decide(domain).reason)
                         assertEquals("x.$domain", FilterDecisionReason.BLOCKLIST, artifact.snapshot.decide("x.$domain").reason)
                     }
                     assertEquals(FilterDecisionReason.BLOCKLIST, artifact.snapshot.decide("kept.example").reason)
+                }
+            } finally {
+                prepared.close()
+            }
+        } }
+
+    /** The compiled table is searched in byte order, where an underscore sorts between "9" and "a". */
+    @Test
+    fun `underscore names are found among their neighbours after artifact reopen`() =
+        withTemporaryDirectory { directory -> runBlocking {
+            val stored = listOf(
+                "a-b.example.com", "a_b.example.com", "ab.example.com", "a0.example.com", "_a.example.com",
+                "z_.example.com", "a_.example.com", "a.example.com",
+            )
+            val prepared = FilterCompiler(directory).compile(
+                request(listOf(source("a", stored.joinToString("\n", postfix = "\n")))),
+            )
+            try {
+                FilterArtifact.open(prepared.file, prepared.sha256).use { artifact ->
+                    for (name in stored) {
+                        assertEquals(name, FilterDecisionReason.BLOCKLIST, artifact.snapshot.decide(name).reason)
+                    }
+                    for (name in listOf("a_c.example.com", "_b.example.com", "_.example.com", "a__b.example.com")) {
+                        assertEquals(name, FilterDecisionReason.DEFAULT_ALLOW, artifact.snapshot.decide(name).reason)
+                    }
                 }
             } finally {
                 prepared.close()

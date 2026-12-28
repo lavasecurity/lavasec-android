@@ -54,7 +54,7 @@ const destinations = [
   ['Review', Screens.ReviewScreen, 'Review'], ['Share', Screens.ShareScreen, 'Choose a filter to share'],
   ['Import', Screens.ImportScreen, 'Import a filter'], ['TopDomains', Screens.DomainListScreen, 'Top Domains'],
   ['History', History, 'Domain History'], ['Customization', Screens.CustomizationScreen, 'Customization'],
-  ['Guardian', Screens.GuardianScreen, 'Lava Guard'], ['Account', EditionAccountScreen, 'Account & Backup'],
+  ['Guardian', Screens.GuardianScreen, 'Lava Guard'], ['Account', EditionAccountScreen, 'Local Backup'],
   ['Upgrade', Screens.UpgradeScreen, 'Lava Security Plus'], ['DNS', Screens.DNSScreen, 'DNS settings'], ['DNSPicker', Screens.DNSPickerScreen, 'Choose DNS'], ['CustomEntry', CustomEntryRoute, 'Custom DNS'],
   ['DNSPatch', Screens.DNSPatchScreen, 'Patch for iOS 27+'],
   ['Privacy', Screens.PrivacyScreen, 'Privacy & Data'], ['Security', Screens.SecurityScreen, 'Security'],
@@ -102,7 +102,7 @@ function RootStack({root}: {root: 'Guard' | 'Settings'}) {
     contentStyle: {backgroundColor: rgb(lavaTokens.colors.groupedBackground[scheme])}}}>
     <Stack.Screen name={root} component={withAndroidPresentation(root === 'Guard' ? GuardRoute : SettingsRoute)}
       options={{title: localized(root),headerShown:true}} />
-    {routeDestinations.filter(([name])=>androidEditionRouteAllowed(name,live?.edition)&&androidReviewRouteAllowed(name, live?.qaTools===true, !!app, {ownerPresent:!!live?.vpn})).map(([name, component, title]) => <Stack.Screen key={name} name={name} component={withAndroidPresentation(unavailableRoutes.has(name) ? UnavailableScreen : component)} options={({navigation,route}) => platformToolbarOptions({title:localized(name==='Account'&&live?.edition?.accounts===false?'Local Backup':title),headerBackVisible:true,
+    {routeDestinations.filter(([name])=>androidEditionRouteAllowed(name,live?.edition)&&androidReviewRouteAllowed(name, live?.qaTools===true, !!app, {ownerPresent:!!live?.vpn})).map(([name, component, title]) => <Stack.Screen key={name} name={name} component={withAndroidPresentation(unavailableRoutes.has(name) ? UnavailableScreen : component)} options={({navigation,route}) => platformToolbarOptions({title:localized(title),headerBackVisible:true,
       ...(!sheets.has(name)&&name!=='Passcode'&&name!=='Sudoku'?pushPresentation:{}),
       ...(name === 'Components' && !app ? {unstable_headerRightItems:()=>[toolbarButton('Close','xmark',()=>NativeReview.close(),false,'review.close')]} : {}),
       headerLargeTitleEnabled: !['Library', 'Filter', 'Share', 'Guardian', 'Review', 'Import', 'ShareDetail', 'Passcode', 'AddDomain', 'AddBlocklist'].includes(name),

@@ -74,28 +74,29 @@ class LavaReactDeviceQaJourneyTest {
             assertEquals("Previewing a haptic keeps the actual preference", originalHaptics, product.state.value.customization?.haptics)
             assertQaResultControl(journey, enabled = true, stage = "before-feedback")
 
-            // The ordinary composer is a child of native Settings. Its first Back pops that
-            // child; a second Back from the native root finishes the Activity without submission.
+            // The composer is a native page. Back leaves it for the shared Settings page in a new
+            // React host, without submission.
             val originalFeedback = product.state.value.bugReport
+            val feedbackHost = journey.requireActivity()
             openRow(journey, controls, "Normal User Feedback", R.string.device_qa_open_the_normal_user_bug_report_sheet)
             journey.waitLabel(journey.context.getString(PresentationResources.string.settings_bug_report_title))
             journey.back()
-            journey.waitLabel(journey.context.getString(PresentationResources.string.settings_title))
-            journey.waitLabel(journey.context.getString(PresentationResources.string.settings_your_lava_title))
-            journey.waitLabel(journey.context.getString(PresentationResources.string.bug_report_done))
+            journey.adoptReplacementHost(feedbackHost)
+            journey.waitLabel("Your connection")
             assertTrue("Feedback Back must keep the original product owner", journey.application.foregroundProduct === product)
             assertEquals(originalGeneration, product.state.value.graphGeneration)
             assertTrue("Leaving the composer must keep its unsubmitted state", product.state.value.bugReport == originalFeedback)
             assertFalse("Feedback cancellation must not report submission", product.state.value.bugReport.submitting)
-            journey.back()
-            journey.await("native feedback cancellation returned to the admitted React QA visit") {
+            journey.scrollToTop()
+            journey.click("Device QA")
+            journey.await("feedback cancellation can reopen the admitted React QA visit") {
                 journey.application.foregroundProduct === product &&
                     product.state.value.graphGeneration == originalGeneration &&
                     journey.snapshot().getBoolean("foreground") &&
                     journey.visible("Test Lava on this device, Prepare test settings, check app features, and run guided network checks.")
             }
             journey.waitLabel("Search Device QA")
-            // Background/return starts fresh private QA state; it never replays feedback or auth.
+            // The new host starts fresh private QA state; it never replays feedback or auth.
             assertQaResultControl(journey, enabled = false, stage = "after-feedback")
             assertEquals(originalLibrary, product.currentFilterLibrary())
             assertEquals(originalLogging, product.state.value.privacy?.logging)

@@ -1,0 +1,189 @@
+{
+  "$contract": "lava-recovery-decide-scenarios",
+  "version": "1.0.0",
+  "topic": "lifecycle-and-path",
+  "scenarios": [
+    {
+      "id": "lifecycle-and-path.inactive-provider-has-no-incident",
+      "why": "A stopped provider owns no recovery, whatever its evidence says.",
+      "evidence": {"lifecycleIsActive": false},
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "none", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff"}
+    },
+    {
+      "id": "lifecycle-and-path.stopped-tunnel-is-not-service",
+      "why": "A tunnel answer proves nothing once the tunnel has stopped, even if no newer one replaced it.",
+      "evidence": {"isChained": true, "lifecycleIsActive": false},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierZero", "kind": "upstream", "over": {"session": 1, "transport": 1, "epoch": 1}}
+      ],
+      "expect": {"step": "none", "severity": "recovering", "service": "checking", "action": "turnOff"}
+    },
+    {
+      "id": "lifecycle-and-path.pause-suspends-recovery",
+      "why": "The user paused protection. Nothing is repaired until the pause ends.",
+      "evidence": {"pauseEndsAt": 30},
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "none", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff"}
+    },
+    {
+      "id": "lifecycle-and-path.expired-pause-does-not-hold",
+      "why": "A pause deadline in the past no longer holds recovery.",
+      "evidence": {"pauseEndsAt": -1},
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "restart-deviceDNSRecapture", "owner": "lava", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff", "budget": {"remaining": 3}}
+    },
+    {
+      "id": "lifecycle-and-path.pause-ending-now-does-not-hold",
+      "why": "The pause ends at its deadline, not after it.",
+      "evidence": {"pauseEndsAt": 0},
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "restart-deviceDNSRecapture", "owner": "lava", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff", "budget": {"remaining": 3}}
+    },
+    {
+      "id": "lifecycle-and-path.retired-engine-has-no-incident",
+      "why": "A retired chained engine asks for nothing without a surrender to finish.",
+      "evidence": {"isChained": true, "runtimeCondition": "retired"},
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "none", "severity": "recovering", "service": "uncovered-tierOne", "action": "turnOff"}
+    },
+    {
+      "id": "lifecycle-and-path.no-path-waits-for-network",
+      "why": "Airplane Mode without Wi-Fi, or no coverage: wait. No restart is ordered and no budget is quoted.",
+      "evidence": {"health": {"pathSatisfied": false}},
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "waitForPath", "owner": "network", "severity": "network-unavailable", "service": "uncovered-tierOne", "action": "turnOff"}
+    },
+    {
+      "id": "lifecycle-and-path.no-path-from-live-monitor",
+      "why": "The live path monitor can lead the health record. Either one is enough to wait.",
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true, "pathSatisfied": false},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "waitForPath", "owner": "network", "severity": "network-unavailable", "service": "uncovered-tierOne", "action": "turnOff"}
+    },
+    {
+      "id": "lifecycle-and-path.no-path-outranks-spent-budget",
+      "why": "A spent restart budget never turns a missing network into a request to reconnect.",
+      "evidence": {"health": {"pathSatisfied": false}},
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true, "attempts": [-10, -110, -210]},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "waitForPath", "owner": "network", "severity": "network-unavailable", "service": "uncovered-tierOne", "action": "turnOff"}
+    },
+    {
+      "id": "lifecycle-and-path.no-path-chained",
+      "why": "A chained session with no network waits the same way.",
+      "evidence": {"isChained": true, "health": {"pathSatisfied": false}},
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "waitForPath", "owner": "network", "severity": "network-unavailable", "service": "uncovered-tierOne", "action": "turnOff"}
+    },
+    {
+      "id": "lifecycle-and-path.chained-offline-waits-for-network",
+      "why": "The chained driver reports that it is offline while the path monitor has not caught up.",
+      "evidence": {"isChained": true, "runtimeCondition": "offline"},
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "waitForPath", "owner": "network", "severity": "network-unavailable", "service": "uncovered-tierOne", "action": "turnOff"}
+    },
+    {
+      "id": "lifecycle-and-path.no-path-outranks-surrender",
+      "why": "A mode change waits for a usable network.",
+      "evidence": {"isChained": true, "runtimeCondition": "retired", "health": {"pathSatisfied": false}},
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true, "transition": "surrender"},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "waitForPath", "owner": "network", "severity": "network-unavailable", "service": "uncovered-tierOne", "action": "turnOff"}
+    },
+    {
+      "id": "lifecycle-and-path.no-path-outranks-restoreChain",
+      "why": "A mode change waits for a usable network.",
+      "evidence": {"health": {"pathSatisfied": false}},
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true, "transition": "restoreChain"},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "waitForPath", "owner": "network", "severity": "network-unavailable", "service": "uncovered-tierOne", "action": "turnOff"}
+    },
+    {
+      "id": "lifecycle-and-path.no-path-outranks-boot",
+      "why": "A mode change waits for a usable network.",
+      "evidence": {"health": {"pathSatisfied": false}},
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true, "transition": "boot"},
+      "dns": [
+        {"at": -300, "change": "reset"},
+        {"at": -60, "change": "lookupUnserved", "silent": true, "device": "tierOne"}
+      ],
+      "expect": {"step": "waitForPath", "owner": "network", "severity": "network-unavailable", "service": "uncovered-tierOne", "action": "turnOff"}
+    },
+    {
+      "id": "lifecycle-and-path.wifi-in-airplane-mode-needs-fresh-proof",
+      "why": "Airplane Mode with Wi-Fi on is a usable path. Service must be proven again on it.",
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "device"},
+        {"at": 0, "change": "reset"}
+      ],
+      "expect": {"step": "checkDNS", "owner": "lava", "severity": "recovering", "service": "checking", "action": "turnOff"}
+    },
+    {
+      "id": "lifecycle-and-path.wifi-in-airplane-mode-served",
+      "why": "The first answer on that path ends the incident.",
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -2, "change": "reset"},
+        {"at": -1, "change": "answered", "answer": "served", "tier": "tierOne", "kind": "device"}
+      ],
+      "expect": {"step": "none", "severity": "healthy", "service": "served-tierOne", "resolverKind": "device", "action": "turnOff"}
+    },
+    {
+      "id": "lifecycle-and-path.chained-return-needs-tunnel-proof",
+      "why": "After the network returns, a chained session checks the tunnel's own DNS.",
+      "evidence": {"isChained": true},
+      "inputs": {"hasDeviceTier": true, "confirmedDevice": "tierOne", "repairPermitted": true, "relaunchGuaranteed": true},
+      "dns": [
+        {"at": -60, "change": "answered", "answer": "served", "tier": "tierZero", "kind": "upstream", "over": {"session": 1, "transport": 1, "epoch": 1}},
+        {"at": 0, "change": "reset"}
+      ],
+      "expect": {"step": "verifyTunnelDNS", "owner": "lava", "severity": "recovering", "service": "checking", "action": "turnOff"}
+    }
+  ]
+}

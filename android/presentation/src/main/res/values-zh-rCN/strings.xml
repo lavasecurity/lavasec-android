@@ -558,7 +558,6 @@
     <string name="network_activity_stays_local">仅保留在此设备上</string>
     <string name="network_activity_privacy_detail">本设备上连接与保护事件的本地日志。只有你把它附在错误报告里时，才会发送给我们。</string>
     <string name="network_activity_retention">在此设备上保留 7 天。</string>
-    <string name="network_activity_retention_count">最多保留 %1$s 条记录。</string>
     <string name="network_activity_empty">暂无网络活动</string>
     <string name="network_activity_disabled_detail">已保存的网络活动条目将被清除，且不会保存新的网络活动条目。</string>
     <string name="network_activity_clear_title">要清除本地网络活动记录？</string>

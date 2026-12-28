@@ -475,7 +475,7 @@ test('DNS default-name provenance is optional for legacy wire and strictly boole
   }
 });
 
-const playEdition={id:'play',accounts:true,cloudBackup:true,purchases:true,localFeaturesUnlocked:false,portableBackup:true,nativeSupport:true};
+const playEdition={id:'play',accounts:false,cloudBackup:false,purchases:true,localFeaturesUnlocked:false,portableBackup:true,nativeSupport:true};
 const fossEdition={id:'foss',accounts:false,cloudBackup:false,purchases:false,localFeaturesUnlocked:true,portableBackup:true,nativeSupport:false};
 test('native edition capabilities are validated before choosing account and purchase screens',()=>{
   for(const edition of [playEdition,fossEdition])expect(parseProductSnapshot(JSON.stringify({...productFixture,edition})).edition).toEqual(edition);
@@ -483,7 +483,7 @@ test('native edition capabilities are validated before choosing account and purc
   const missing={...fossEdition} as Record<string,unknown>;delete missing.accounts;
   for(const edition of [null,[],false,'foss',missing,{...fossEdition,id:'unknown'},{...fossEdition,accounts:true},
     {...fossEdition,purchases:true},{...fossEdition,nativeSupport:true},{...fossEdition,portableBackup:false},
-    {...playEdition,localFeaturesUnlocked:true},{...fossEdition,cloudBackup:'false'},{...fossEdition,backendUrl:'https://example.com'}]) {
+    {...playEdition,accounts:true},{...playEdition,cloudBackup:true},{...playEdition,localFeaturesUnlocked:true},{...fossEdition,cloudBackup:'false'},{...fossEdition,backendUrl:'https://example.com'}]) {
     expect(()=>parseProductSnapshot(JSON.stringify({...productFixture,edition}))).toThrow(TypeError);
   }
 });

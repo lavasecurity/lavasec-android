@@ -108,7 +108,7 @@ export function DNSScreen(){
         <ListRow title={profileTitle} leading={profileBusy?<SettingsGlyph name={profileIcon} busy/>:<Symbol name={profileIcon} tone={enabled?'white':'primary'}/>} action disabled={profileBusy}
           onPress={selectProfile}/>
       </SettingsSurface>}
-      <Quiet>This profile handles system DNS requests and helps Lava filter with Connectivity Assist.</Quiet>
+      <Quiet>This profile handles system DNS requests on Wi-Fi and helps Lava filter with Connectivity Assist.</Quiet>
       {!editing&&canUninstall&&<SettingsSurface><ListRow action title="Uninstall profile" icon="trash" color={colors.errorText} testID="dns.profile.uninstall" disabled={profileBusy||!app} onPress={uninstallProfile}/></SettingsSurface>}
     </Section>}
     </>}

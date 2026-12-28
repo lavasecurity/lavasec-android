@@ -115,6 +115,13 @@ data class GuardProtectionHealthUi(
         }
     }
 
+    /**
+     * Reconnect is the one primary action that comes with a second control: the user can end
+     * protection instead of repairing it (iOS `GuardStatusPresentation.Actions.Layout`, iOS #985).
+     */
+    fun offers(action: GuardPrimaryAction): Boolean = action == primaryAction ||
+        (primaryAction == GuardPrimaryAction.Reconnect && action == GuardPrimaryAction.TurnOff)
+
     companion object {
         fun from(
             state: ProtectionState,
@@ -148,9 +155,11 @@ data class GuardProtectionHealthUi(
             primaryAction = GuardPrimaryAction.TurnOn,
         )
 
+        /** Only a stop that already runs has nothing left to stop. */
         private fun transitioning(lifecycle: GuardLifecycleUi) = GuardProtectionHealthUi(
             lifecycle = lifecycle,
             connectivity = GuardConnectivityUi.UNAVAILABLE,
+            primaryAction = GuardPrimaryAction.TurnOff.takeIf { lifecycle != GuardLifecycleUi.STOPPING },
         )
 
         private fun protected(
@@ -204,17 +213,20 @@ data class GuardProtectionHealthUi(
                 ProtectionHealthSeverity.RECOVERING -> GuardProtectionHealthUi(
                     lifecycle = GuardLifecycleUi.PROTECTED,
                     connectivity = GuardConnectivityUi.RECOVERING,
+                    primaryAction = GuardPrimaryAction.TurnOff,
                 )
 
                 ProtectionHealthSeverity.DNS_SLOW -> GuardProtectionHealthUi(
                     lifecycle = GuardLifecycleUi.PROTECTED,
+                    // A slow answer is still an answer. Only NEEDS_RECONNECT asks the user to repair.
                     connectivity = GuardConnectivityUi.DNS_SLOW,
-                    primaryAction = GuardPrimaryAction.Reconnect,
+                    primaryAction = GuardPrimaryAction.TurnOff,
                 )
 
                 ProtectionHealthSeverity.NETWORK_UNAVAILABLE -> GuardProtectionHealthUi(
                     lifecycle = GuardLifecycleUi.PROTECTED,
                     connectivity = GuardConnectivityUi.NETWORK_UNAVAILABLE,
+                    primaryAction = GuardPrimaryAction.TurnOff,
                 )
 
                 ProtectionHealthSeverity.NEEDS_RECONNECT -> GuardProtectionHealthUi(

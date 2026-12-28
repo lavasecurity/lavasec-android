@@ -7,6 +7,7 @@ import com.lavasec.app.foundation.dns.DnsMessage
 import com.lavasec.app.foundation.dns.DnsMessageException
 import com.lavasec.app.foundation.dns.DnsQuestion
 import com.lavasec.app.foundation.dns.ProtectionUnavailableReason
+import com.lavasec.app.foundation.dns.ResolverDiscoveryLookup
 import com.lavasec.app.foundation.dns.ResolverFailureReason
 import com.lavasec.app.foundation.dns.ResolverKind
 import com.lavasec.app.foundation.dns.ResolverTransport
@@ -126,7 +127,7 @@ internal sealed interface ProxyPlan {
 }
 
 internal interface DnsProxy {
-    fun plan(packet: ByteArray, engine: ReadyDnsEngine): ProxyPlan
+    fun plan(packet: ByteArray, engine: ReadyDnsEngine, deadlineNanos: Long? = null): ProxyPlan
 
     fun planUnavailable(
         packet: ByteArray,
@@ -146,7 +147,7 @@ internal class DefaultDnsProxy(
     private val publicationSink: ProxyPublicationSink,
     private val unavailablePublicationFence: ProxyPublicationFence,
 ) : DnsProxy {
-    override fun plan(packet: ByteArray, engine: ReadyDnsEngine): ProxyPlan {
+    override fun plan(packet: ByteArray, engine: ReadyDnsEngine, deadlineNanos: Long?): ProxyPlan {
         if (engine.proxy !== this) return ProxyPlan.Drop
 
         val datagram = Ipv4UdpDnsPacket.parse(packet) ?: return ProxyPlan.Drop
@@ -175,15 +176,16 @@ internal class DefaultDnsProxy(
             return runtimeUnavailable(datagram, query, question, replacement, engine)
         }
 
-        val bootstrap = if (engine.resolverPlan.mullvadEnabled) {
+        // Answered before the pause and the filter, which decide only what may be forwarded.
+        val local = ResolverDiscoveryLookup.answer(query, question) ?: if (engine.resolverPlan.mullvadEnabled) {
             MullvadDohEndpoint.bootstrapResponse(query, question)
         } else {
             null
         }
-        if (bootstrap != null) {
+        if (local != null) {
             return immediate(
                 datagram = datagram,
-                response = bootstrap,
+                response = local,
                 replacement = replacement,
                 activity = null,
                 healthEvents = emptyList(),
@@ -201,6 +203,7 @@ internal class DefaultDnsProxy(
                     replacement = replacement,
                     engine = engine,
                     snapshot = snapshot,
+                    deadlineNanos = deadlineNanos,
                 )
             }
         } catch (cancelled: CancellationException) {
@@ -222,6 +225,7 @@ internal class DefaultDnsProxy(
         replacement: ProxyReplacementResponse,
         engine: ReadyDnsEngine,
         snapshot: ProxyPolicySnapshot,
+        deadlineNanos: Long?,
     ): ProxyPlan {
         val decisionTimeMillis = lazy(LazyThreadSafetyMode.NONE) {
             wallClock.nowMillis().also { nowMillis ->
@@ -276,6 +280,7 @@ internal class DefaultDnsProxy(
                     activity = activity,
                     policy = snapshot,
                     engine = engine,
+                    deadlineNanos = deadlineNanos,
                     startedPaused = true,
                     pauseMaximumResponseTtlSeconds =
                         outcome.decision.maximumResponseTtlSeconds,
@@ -297,6 +302,7 @@ internal class DefaultDnsProxy(
                         activity = activity,
                         policy = snapshot,
                         engine = engine,
+                        deadlineNanos = deadlineNanos,
                         startedPaused = false,
                         pauseMaximumResponseTtlSeconds = null,
                         replacement = replacement,
@@ -555,6 +561,7 @@ internal class DefaultDnsProxy(
         activity: DnsDecisionEvent,
         policy: ProxyPolicySnapshot,
         engine: ReadyDnsEngine,
+        deadlineNanos: Long?,
         startedPaused: Boolean,
         pauseMaximumResponseTtlSeconds: Long?,
         replacement: ProxyReplacementResponse,
@@ -565,9 +572,7 @@ internal class DefaultDnsProxy(
             epoch = engine.epoch,
             networkContext = engine.networkContext,
             queryId = activity.id,
-            wholeQueryDeadlineNanos = monotonicClock.nowNanos().let { now ->
-                if (now > Long.MAX_VALUE - ResolverExecutionBudget.WHOLE_QUERY_NANOS) Long.MAX_VALUE else now + ResolverExecutionBudget.WHOLE_QUERY_NANOS
-            },
+            wholeQueryDeadlineNanos = deadlineNanos ?: ResolverExecutionBudget.clientDeadline(monotonicClock),
             fallbackContext = DnsFallbackQueryContext(
                 isSatisfiedWifi = engine.networkContext.isWifi,
                 hasEnabledDeviceTier = engine.resolverPlan.hasDeviceRoute,

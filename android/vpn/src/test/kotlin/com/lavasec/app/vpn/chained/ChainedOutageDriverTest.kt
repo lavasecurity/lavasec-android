@@ -85,7 +85,8 @@ class ChainedOutageDriverTest {
             return nextRebindOutcome
         }
         override fun tick() { tickCount++ }
-        override fun forceHandshake() { handshakeCount++ }
+        var onForceHandshake: () -> Unit = {}
+        override fun forceHandshake() { handshakeCount++; onForceHandshake() }
         override fun takeLivenessSample(): ChainedDriverLivenessSample = sample
         override fun acceptedUpstreamGeneration(): Long = 1L
         override fun shutdown() { shutdownCount++ }
@@ -686,6 +687,30 @@ class ChainedOutageDriverTest {
         assertEquals(0, driver.snapshotCounters().rebindUnconfirmedCount)
         assertTrue(runner.handshakeCount >= 1)
         assertFalse(driver.isTimingAnOutage())
+        queue.close()
+    }
+
+    @Test
+    fun `a re-anchor that ends the session leaves recovery to the ladder`() {
+        val queue = ChainedEngineQueue()
+        val timers = FakeTimers()
+        val source = FakeSource()
+        val driver = newDriver(queue, timers, source, { 0 }, mutableListOf())
+        val replacement = FakeRunner()
+        source.next = replacement
+        val runner = FakeRunner(sample = ChainedDriverLivenessSample(true, 0))
+        driver.adopt(runner)
+        driver.pathChanged(satisfied = true, interfacesChanged = true)
+
+        // The engine's catch-up pass finds the session expired and reports it from inside the call.
+        runner.onForceHandshake = { driver.sessionEnded(expired) }
+        timers.fireAll() // the confirmation fires -> the re-anchor ends the session
+        assertTrue(driver.isTimingAnOutage())
+        timers.fireAll() // the ladder builds; a confirmation armed for the dead runner would fire next
+        timers.fireAll()
+
+        assertEquals(0, driver.snapshotCounters().rebindUnconfirmedCount)
+        assertEquals(1, driver.snapshotCounters().outageCount)
         queue.close()
     }
 

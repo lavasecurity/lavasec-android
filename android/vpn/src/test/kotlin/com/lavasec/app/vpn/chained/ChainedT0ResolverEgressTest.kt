@@ -387,6 +387,21 @@ class ChainedT0ResolverEgressTest {
     }
 
     @Test
+    fun `resolver discovery is answered locally even while paused and leaves no Activity`() {
+        for (pause in listOf(RuntimePauseDirective.Filtering, RuntimePauseDirective.Paused(PauseState(now + 60_000, 41)))) {
+            val harness = harness(ChainedOwnResolverPorts(nowMillis = { now }), pause = pause)
+            harness.egress.handleQuery(clientQueryPacket(dnsQuery("_dns.resolver.arpa", 64, txid = 7), 40000, dnsProxyAddress))
+            val answer = ChainedInnerUdpPacket.parse(harness.written.single())!!.payload
+            assertEquals(0, answer[3].toInt() and 0x0f)
+            assertEquals("no server is offered", 0, answer[7].toInt())
+            assertTrue(harness.sent.isEmpty())
+            assertTrue(harness.events.isEmpty())
+            assertTrue(harness.evidence.isEmpty())
+            harness.egress.close()
+        }
+    }
+
+    @Test
     fun `allowed response records the configured tunnel transport only after client write`() {
         val h = harness(ChainedOwnResolverPorts(nowMillis = { now }), deferWrites = true)
         val query = dnsQuery("example.com", TYPE_A, 1)

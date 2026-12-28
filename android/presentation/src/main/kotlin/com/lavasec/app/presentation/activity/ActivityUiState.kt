@@ -1,5 +1,6 @@
 package com.lavasec.app.presentation.activity
 
+import com.lavasec.app.foundation.activity.ActivityCountBucket
 import java.math.BigInteger
 import java.time.DateTimeException
 import java.time.LocalDate
@@ -134,6 +135,7 @@ data class ActivityOverviewSnapshot(
     val counts: ActivityCountSnapshot?,
     val localProtectionUptimeMillis: Long?,
     val retainedDomainLogs: ActivityLogAvailabilityUi,
+    val buckets: List<ActivityCountBucket> = emptyList(),
 ) {
     init { require(localProtectionUptimeMillis == null || localProtectionUptimeMillis >= 0L) }
 }

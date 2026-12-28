@@ -1,0 +1,145 @@
+{
+  "$contract": "lava-recovery-vocabulary",
+  "version": "1.0.0",
+  "description": "The closed words of diagnosis and recovery. Clients generate their types from this file (scripts/generate-contracts.mjs) and never retype a word. `log` is the word a log line or a scenario carries. `$1` in it is the first parameter.",
+  "sets": {
+    "owner": {
+      "meaning": "Which party can end the incident.",
+      "values": {
+        "network": { "meaning": "Wait for the path or an external service." },
+        "lava": { "meaning": "An authorized automatic action is pending or executing." },
+        "user": { "meaning": "Only explicit user intervention can help." }
+      }
+    },
+    "step": {
+      "meaning": "Exactly one next step. A scheduled retry requires new evidence before cancellation.",
+      "values": {
+        "none": { "meaning": "No intervention.", "owner": null },
+        "waitForPath": { "meaning": "No usable interface, including Airplane Mode without Wi-Fi.", "owner": "network" },
+        "waitForUpstream": { "meaning": "No useful local restart for the observed external failure.", "owner": "network" },
+        "checkDNS": { "meaning": "Recheck DNS on the authorized resolver ladder.", "owner": "lava" },
+        "verifyTunnelDNS": { "meaning": "Verify an idle chain over T0 without contributing to outage detection.", "owner": "lava" },
+        "checkTunnelDNS": { "meaning": "Ask the driver for a bounded check after unanswered T0-only demand.", "owner": "lava" },
+        "verifyTunnel": { "meaning": "WireGuard owns forwarding verification and session repairs.", "owner": "lava" },
+        "cooldown": { "meaning": "A paced attempt remains.", "owner": "lava" },
+        "restart": { "meaning": "The tunnel may commit one DNS restart after revalidation.", "owner": "lava", "parameters": ["restartReason"], "log": "restart-$1" },
+        "changeMode": { "meaning": "A durably authorized chain transition can proceed.", "owner": "lava", "parameters": ["transition"], "log": "changeMode-$1" },
+        "reconnect": { "meaning": "A manual retry has a concrete repair mechanism.", "owner": "user" }
+      }
+    },
+    "transition": {
+      "meaning": "Mode changes use the chained driver's own persistence and pacing.",
+      "values": {
+        "surrender": { "meaning": "Retire a surrendered engine into DNS-only operation." },
+        "restoreChain": { "meaning": "Return from DNS-only after fresh internet verification." },
+        "boot": { "meaning": "Recover an upstream that was unavailable at boot." }
+      }
+    },
+    "restartReason": {
+      "meaning": "What a restart repairs. All reasons share one attempt history.",
+      "values": {
+        "wedge": { "meaning": "A sustained local receive fault." },
+        "deviceDNSRecapture": { "meaning": "Device DNS addresses were read on an earlier route and must be read again." }
+      }
+    },
+    "severity": {
+      "meaning": "The current connectivity assessment. Platforms own the user-facing copy.",
+      "values": {
+        "healthy": { "meaning": "DNS is served." },
+        "recovering": { "meaning": "Service is unproven or lost and a step is pending." },
+        "usingDeviceDNSFallback": { "meaning": "The Device DNS fallback serves clients.", "log": "device-dns-fallback" },
+        "usingEncryptedFallback": { "meaning": "The encrypted fallback serves clients.", "log": "encrypted-fallback" },
+        "dnsSlow": { "meaning": "The selected resolver answers slowly.", "log": "dns-slow" },
+        "networkUnavailable": { "meaning": "There is no usable network path.", "log": "network-unavailable" },
+        "needsReconnect": { "meaning": "Only the user can start the repair.", "log": "needs-reconnect" }
+      }
+    },
+    "action": {
+      "meaning": "The primary action offered to the user.",
+      "values": {
+        "turnOff": { "meaning": "Protection can be turned off. No repair is asked of the user." },
+        "reconnect": { "meaning": "Ask the user to reconnect." }
+      }
+    },
+    "service": {
+      "meaning": "Whether clients get DNS answers now, whatever the preferred resolver's own health.",
+      "values": {
+        "checking": { "meaning": "No current answer and no lost client." },
+        "served": { "meaning": "A tier answered a client.", "parameters": ["tier", "resolverKind"], "log": "served-$1" },
+        "verified": { "meaning": "A tier answered a check.", "parameters": ["tier", "resolverKind"], "log": "verified-$1" },
+        "uncovered": { "meaning": "Service is lost. The parameter is the Device tier that is silent, or none.", "parameters": ["tier"], "optional": true, "log": "uncovered-$1" }
+      }
+    },
+    "tier": {
+      "meaning": "The resolver ladder.",
+      "values": {
+        "tierZero": { "meaning": "The chained upstream's own DNS, present only while chained." },
+        "tierOne": { "meaning": "The resolver the user selected." },
+        "tierTwo": { "meaning": "The fallback the user selected." }
+      }
+    },
+    "resolverKind": {
+      "meaning": "Where a tier's resolver address comes from.",
+      "values": {
+        "upstream": { "meaning": "The chained upstream's configuration." },
+        "device": { "meaning": "The current device network." },
+        "fixed": { "meaning": "A preset or custom endpoint that does not depend on the network." }
+      }
+    },
+    "startupPhase": {
+      "meaning": "Setup that has not finished. Absent once setup is complete.",
+      "values": {
+        "starting": { "meaning": "The runtime is starting." },
+        "discoveringDNSRoutes": { "meaning": "Route discovery is running." },
+        "waitingForDNSRoutes": { "meaning": "Route discovery waits for a network result." },
+        "blockedDNSRoutes": { "meaning": "Route discovery cannot finish on its own." },
+        "installingRoutes": { "meaning": "Routes are being installed." }
+      }
+    },
+    "runtimeCondition": {
+      "meaning": "What the chained driver says about its own session.",
+      "values": {
+        "normal": { "meaning": "The session is usable." },
+        "suspended": { "meaning": "The system suspended the runtime." },
+        "revalidating": { "meaning": "The session waits for authenticated peer traffic after a wake or rebind." },
+        "recovering": { "meaning": "The driver repairs the session." },
+        "offline": { "meaning": "The driver has no usable network." },
+        "retired": { "meaning": "The engine has stopped for good." }
+      }
+    },
+    "status": {
+      "meaning": "What every surface shows. One provider publishes it.",
+      "values": {
+        "off": { "meaning": "Protection is deliberately off." },
+        "notInstalled": { "meaning": "Protection was never set up.", "log": "not-installed" },
+        "paused": { "meaning": "The user paused filtering until a time." },
+        "turningOn": { "meaning": "The tunnel is starting.", "log": "turning-on" },
+        "networkSetupPending": { "meaning": "Route preparation is running. Filtering has not started.", "log": "network-setup-pending" },
+        "networkSetupBlocked": { "meaning": "Route preparation cannot finish on its own.", "log": "network-setup-blocked" },
+        "rechecking": { "meaning": "Fresh evidence is awaited. This is not a confirmed failure." },
+        "establishing": { "meaning": "A chained tunnel is still establishing its upstream." },
+        "turningOff": { "meaning": "The tunnel is stopping.", "log": "turning-off" },
+        "reconnecting": { "meaning": "The system waits for a network to start protection." },
+        "vpnRecovering": { "meaning": "The chained transport is restoring forwarding.", "log": "vpn-recovering" },
+        "vpnUnconfirmed": { "meaning": "The chained tunnel has not shown general traffic.", "log": "vpn-unconfirmed" },
+        "internetUnverified": { "meaning": "Filtering works. Internet access has not been verified.", "log": "internet-unverified" },
+        "chainingFailed": { "meaning": "Chaining stopped forwarding. DNS filtering goes on.", "log": "chaining-failed" },
+        "tunnelReady": { "meaning": "Setup and handshake are verified. No general traffic has been seen.", "log": "tunnel-ready" },
+        "connected": { "meaning": "The connected tunnel's current severity.", "parameters": ["severity"], "log": "$1" },
+        "unavailable": { "meaning": "There is no authoritative current observation." }
+      }
+    },
+    "dnsChange": {
+      "meaning": "The only causes that change the DNS service record. A cause is never a status.",
+      "values": {
+        "answered": { "meaning": "A tier answered a client (served) or a check (verified)." },
+        "pathRepeated": { "meaning": "A path callback that cannot prove the network is the same one." },
+        "lookupUnserved": { "meaning": "One client lookup got no answer, or an error for its name." },
+        "lookupUndelivered": { "meaning": "A reply came after the client's deadline, or was refused locally." },
+        "probeFailed": { "meaning": "A DNS-only probe of the resolver in use failed." },
+        "checkFailed": { "meaning": "The check that a doubt asked for failed." },
+        "reset": { "meaning": "A new route, configuration or lifecycle." }
+      }
+    }
+  }
+}

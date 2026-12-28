@@ -234,7 +234,7 @@ Activity coordination now defines:
 - exact IANA/TZDB local-day starts within the pinned 24-month-through-today
   window;
 - stable 30-row pages with one private sentinel, one frozen first-page cut,
-  deterministic append/deduplication, and the 300-row Network Activity cap; and
+  deterministic append/deduplication, and a ceiling on Network Activity rows; and
 - request-epoch, cancellation-owner, revision, and query fences that keep
   stale or superseded results from publishing or suppressing retry.
 

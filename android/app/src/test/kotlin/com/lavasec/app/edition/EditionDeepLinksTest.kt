@@ -1,5 +1,6 @@
 package com.lavasec.app.edition
 
+import com.lavasec.app.BuildConfig
 import com.lavasec.app.presentation.ProductNavigation
 import org.junit.Assert.*
 import org.junit.Test
@@ -7,7 +8,11 @@ import org.junit.Test
 class EditionDeepLinksTest {
     @Test fun `custom scheme ownership is isolated for coinstalled packages`() {
         assertEquals(ProductNavigation.guard, EditionDeepLinks.parse("lavasecurity://guard", AppEdition.PLAY))
-        assertEquals(ProductNavigation.guard, EditionDeepLinks.parse("lavasecurity-foss://guard", AppEdition.FOSS))
+        val qa = BuildConfig.APPLICATION_ID.startsWith("com.lavasec.app.foss.qa")
+        val active = if (qa) "lavasecurity-foss-qa" else "lavasecurity-foss"
+        val other = if (qa) "lavasecurity-foss" else "lavasecurity-foss-qa"
+        assertEquals(ProductNavigation.guard, EditionDeepLinks.parse("$active://guard", AppEdition.FOSS))
+        assertNull(EditionDeepLinks.parse("$other://guard", AppEdition.FOSS))
         assertNull(EditionDeepLinks.parse("lavasecurity://guard", AppEdition.FOSS))
         assertNull(EditionDeepLinks.parse("lavasecurity-foss://guard", AppEdition.PLAY))
     }
