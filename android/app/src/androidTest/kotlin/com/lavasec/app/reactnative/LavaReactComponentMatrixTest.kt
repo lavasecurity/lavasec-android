@@ -1837,7 +1837,7 @@ class LavaReactComponentMatrixTest {
                     it.isEnabled == enabled && (!checkable || it.isCheckable) &&
                     (!clickable || it.isClickable) && (role == null || it.className.toString().contains(role)) &&
                     (group == null || inGroup(it, group)) }
-                ready != null
+                ready != null && (!checkable || switchAnswered(label, enabled))
             }
             return checkNotNull(ready)
         }
@@ -1855,7 +1855,7 @@ class LavaReactComponentMatrixTest {
                 journey.await("$cell native switch '$label' checked=$checked enabled=$enabled") {
                     target = journey.accessibilityNodes().firstOrNull { it.isVisibleToUser && matches(it, label) && it.isCheckable &&
                         it.isChecked == checked && it.isEnabled == enabled }
-                    target != null
+                    target != null && switchAnswered(label, enabled, checked)
                 }
             } catch (failure: AssertionError) {
                 val metadata = switchMetadata(label)
@@ -1867,6 +1867,22 @@ class LavaReactComponentMatrixTest {
                 println("LAVA_UI_SWITCH cell=$cell label=$label checked=${it.isChecked} enabled=${it.isEnabled} ${switchMetadata(label)}")
             }
         }
+        /** Android applies a tap to React Native's switch at once, so the switch already reads as changed
+         * and enabled before JavaScript has seen the tap. Until JavaScript answers, the switch drops every
+         * further change, yet it still accepts the click. Only an answered switch may count as settled.
+         * Read its state in one main-thread turn: the answer first locks the switch while it is saved. */
+        private fun switchAnswered(label: String, enabled: Boolean, checked: Boolean? = null): Boolean {
+            var answered = false
+            journey.instrumentation.runOnMainSync {
+                val control = views(journey.requireActivity().window.decorView).filterIsInstance<CompoundButton>()
+                    .singleOrNull { it.isShown && it.contentDescription?.toString().equals(label, ignoreCase = true) }
+                answered = control != null && control.isEnabled == enabled &&
+                    (checked == null || control.isChecked == checked) && acceptsChange(control)
+            }
+            return answered
+        }
+        private fun acceptsChange(control: CompoundButton): Boolean =
+            reactSwitch.isInstance(control) && reactSwitchAcceptsChange.getBoolean(control)
         private fun switchMetadata(label: String): String {
             var native = ""
             journey.instrumentation.runOnMainSync {
@@ -1877,7 +1893,8 @@ class LavaReactComponentMatrixTest {
                         val clipped = Rect()
                         val visible = it.getGlobalVisibleRect(clipped)
                         "identity=${System.identityHashCode(it)},class=${it.javaClass.name},shown=${it.isShown}," +
-                            "checked=${it.isChecked},enabled=${it.isEnabled},bounds=$full,globalVisible=$visible,clipped=$clipped"
+                            "checked=${it.isChecked},enabled=${it.isEnabled},answered=${acceptsChange(it)}," +
+                            "bounds=$full,globalVisible=$visible,clipped=$clipped"
                     }
             }
             val ax = journey.accessibilityNodes().filter { matches(it, label) }.take(8).joinToString(" | ") {
@@ -2042,6 +2059,9 @@ class LavaReactComponentMatrixTest {
     }
 
     companion object {
+        // Resolved with the first probe, so a React Native rename fails here instead of as a timeout.
+        private val reactSwitch = Class.forName("com.facebook.react.views.switchview.ReactSwitch")
+        private val reactSwitchAcceptsChange = reactSwitch.getDeclaredField("allowChange").apply { isAccessible = true }
         private fun ownLabel(node: AccessibilityNodeInfo, label: String): Boolean = listOf(node.text, node.contentDescription).any {
             val actual = it?.toString().orEmpty()
             actual.equals(label, ignoreCase = true) || actual.startsWith("$label,", ignoreCase = true)
