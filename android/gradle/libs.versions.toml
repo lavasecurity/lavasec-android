@@ -7,7 +7,7 @@ googleId = "1.2.1"
 # authenticator-availability probe also needs its API on the app's compile classpath.
 googleFido = "21.3.1"
 agp = "9.3.0"
-kotlin = "2.4.10"
+kotlin = "2.5.0"
 composeBom = "2026.12.00"
 activityCompose = "1.13.0"
 coreKtx = "1.20.0"

@@ -137,7 +137,7 @@ class AndroidFoundationContractTest(unittest.TestCase):
             "agp": "9.3.0",
             "gradle": "9.5.0",
             "java": 17,
-            "kotlin": "2.4.10",
+            "kotlin": "2.5.0",
             "composeBom": "2026.12.00",
         }
 
@@ -2586,7 +2586,7 @@ internal object com {
         catalog_path = ROOT / "android" / "gradle" / "libs.versions.toml"
         catalog = tomllib.loads(self.read(str(catalog_path.relative_to(ROOT))))
         self.assertEqual("9.3.0", catalog["versions"]["agp"])
-        self.assertEqual("2.4.10", catalog["versions"]["kotlin"])
+        self.assertEqual("2.5.0", catalog["versions"]["kotlin"])
         self.assertEqual("2026.12.00", catalog["versions"]["composeBom"])
         self.assertEqual("1.13.0", catalog["versions"]["activityCompose"])
         self.assertEqual("1.11.0", catalog["versions"]["coroutines"])
@@ -2620,7 +2620,7 @@ internal object com {
             path.parent.name: path.read_text(encoding="utf-8")
             for path in (ROOT / "android").glob("*/build.gradle.kts")
         }
-        self.assertIn('classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.10")', root_build)
+        self.assertIn('classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.5.0")', root_build)
         self.assertNotIn("org.jetbrains.kotlin.android", root_build + "\n" + "\n".join(all_builds.values()))
         self.assertIn("alias(libs.plugins.android.application)", all_builds["app"])
         for module in (

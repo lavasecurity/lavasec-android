@@ -1,5 +1,6 @@
 package com.lavasec.app.backup
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
@@ -7,6 +8,7 @@ import android.content.SharedPreferences
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.lavasec.app.foundation.backup.BackupConfigurationPayload
@@ -67,6 +69,7 @@ class BackupProductionJourneyInstrumentationTest {
     @Test
     fun nativeSetupRestoreAndReviewPromptsDriveTheProductionBackupJourney(): Unit = runBlocking {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
+        connectPromptAutomation()
         val activity = instrumentation.startActivitySync(Intent(instrumentation.targetContext, LavaReactActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         val promptScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -478,15 +481,39 @@ class BackupProductionJourneyInstrumentationTest {
         }
     }
 
-    private fun awaitText(text: String): AccessibilityNodeInfo {
+    /**
+     * Connect before any prompt opens, and follow the window that really has input focus.
+     *
+     * This is the first test in its process to read the screen. Without interactive windows,
+     * API 28 only moves its "active window" on a window's own state event. A dialog that opened
+     * while the first connection was still switching accessibility on never sent that event, so
+     * the active window stayed on the Activity behind it and the displayed prompt was never read.
+     */
+    private fun connectPromptAutomation() {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        automation.serviceInfo = automation.serviceInfo.apply {
+            flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        }
+    }
+
+    private fun awaitInFocusedWindow(find: (AccessibilityNodeInfo) -> AccessibilityNodeInfo?): AccessibilityNodeInfo {
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
         val deadline = SystemClock.elapsedRealtime() + 15_000L
         while (SystemClock.elapsedRealtime() < deadline) {
-            automation.rootInActiveWindow?.findAccessibilityNodeInfosByText(text)
-                ?.firstOrNull { it.text?.toString()?.equals(text, ignoreCase = true) == true }?.let { return it }
+            automation.windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isFocused }
+                ?.root?.let(find)?.let { return it }
             SystemClock.sleep(50L)
         }
-        throw AssertionError("Native backup prompt did not display the expected control")
+        // Window facts only: a backup prompt can hold a recovery phrase, so never print its text.
+        throw AssertionError("Native backup prompt did not display the expected control. Windows: " +
+            automation.windows.joinToString(" | ") { window ->
+                "id=${window.id} type=${window.type} layer=${window.layer} active=${window.isActive} focused=${window.isFocused} " +
+                    "root=${window.root?.packageName}/${window.root?.className} children=${window.root?.childCount}"
+            })
+    }
+
+    private fun awaitText(text: String): AccessibilityNodeInfo = awaitInFocusedWindow { root ->
+        root.findAccessibilityNodeInfosByText(text).firstOrNull { it.text?.toString()?.equals(text, ignoreCase = true) == true }
     }
 
     private fun clickText(text: String) {
@@ -500,8 +527,7 @@ class BackupProductionJourneyInstrumentationTest {
             repeat(node.childCount) { index -> node.getChild(index)?.let { findInput(it) }?.let { return it } }
             return null
         }
-        val root = checkNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow)
-        val input = checkNotNull(findInput(root))
+        val input = awaitInFocusedWindow(::findInput)
         val arguments = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
         assertTrue("Native backup secret field refused input", input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, arguments))
     }

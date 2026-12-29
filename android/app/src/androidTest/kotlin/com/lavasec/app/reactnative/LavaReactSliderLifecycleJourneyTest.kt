@@ -670,7 +670,13 @@ class LavaReactSliderLifecycleJourneyTest {
             listOf(node.text, node.contentDescription).any { it?.toString().equals(label, ignoreCase = true) }
 
         fun slider(journey: ReactEmulatorJourney, value: Int, enabled: Boolean = true): SliderTarget {
-            val view = bringControl(journey, "Text size") { it is SeekBar } as SeekBar
+            // The same React commit that gives the slider its new value also resizes the text above
+            // it. The settings owner acknowledges first, so a slider that still shows the old value
+            // still has the old page layout: revealing it then leaves it below the edge once the
+            // larger text arrives. Spend the one reveal only on the layout for this exact value.
+            val view = bringControl(journey, "Text size") {
+                it is SeekBar && it.max == 6 && it.progress == value && it.isEnabled == enabled
+            } as SeekBar
             var result: SliderTarget? = null
             var previous: TouchGeometry? = null
             var previousWindow: Rect? = null

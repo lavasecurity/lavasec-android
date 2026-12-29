@@ -225,6 +225,9 @@ object CatalogManifestParser {
         "generated_at",
         "sources",
         "guardrails",
+        // Known but not used yet: the publisher's signature, and the ids of withdrawn lists.
+        "catalog_authorization",
+        "withdrawn_sources",
     )
 
     private val SOURCE_KEYS = setOf(
