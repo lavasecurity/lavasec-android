@@ -49,6 +49,15 @@ jobs:
         with:
           languages: java-kotlin
           build-mode: manual
+      - name: Scan with a Kotlin version CodeQL supports
+        # CodeQL 2.27.7 refuses to compile with Kotlin 2.4.30 or later. The same sources compile
+        # with 2.4.21, so only this scan uses it; every shipped build uses the pinned version.
+        # Remove this step once the pinned CodeQL release supports the app's Kotlin version.
+        run: |
+          sed -i 's/\(kotlin-gradle-plugin:\)[0-9.]*"/\12.4.21"/' android/build.gradle.kts
+          sed -i 's/^kotlin = "[0-9.]*"/kotlin = "2.4.21"/' android/gradle/libs.versions.toml
+          grep -F 'kotlin-gradle-plugin:2.4.21"' android/build.gradle.kts
+          grep -Fx 'kotlin = "2.4.21"' android/gradle/libs.versions.toml
       - name: Compile both editions for Kotlin extraction
         working-directory: android
         # Do not reuse compiled classes: CodeQL must observe an actual Kotlin build.

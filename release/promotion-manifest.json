@@ -18,7 +18,7 @@
       "packageName": "com.lavasec.app"
     }
   },
-  "exportTreeSha256": "7293599c7be2cfb38e336140b095be4c7fbb9afdf41fced1a3e1c740899151f4",
+  "exportTreeSha256": "7a2c9488a78d3ad019c594282a23f1f6ce81b50b963f48d6ba55b9e72a19e876",
   "files": [
     {
       "bytes": 258,
@@ -57,10 +57,10 @@
       "sha256": "a9c19b73e24df368a8c33e86445f82fe0cac3f04a276ad75d557ca3dcdf16fcf"
     },
     {
-      "bytes": 2085,
+      "bytes": 2774,
       "mode": "100644",
       "path": ".github/workflows/codeql.yml",
-      "sha256": "d0caa8c64136d1e6a1675c8b81b57bb260e43e18b5d35dee553c0ce8b2b09835"
+      "sha256": "89137a035ee18e5bd9ede731354e67e0b5d14a6e6dd5846615c20d21e56e8a71"
     },
     {
       "bytes": 4583,
@@ -597,10 +597,10 @@
       "sha256": "e399631d61bbb4d4a09b8ca8de5e9a981733e34d53acd4e353be2383e6421c6c"
     },
     {
-      "bytes": 150113,
+      "bytes": 151831,
       "mode": "100644",
       "path": "android/app/src/androidTest/kotlin/com/lavasec/app/reactnative/LavaReactComponentMatrixTest.kt",
-      "sha256": "0ac3f84fea4b1ee175b345ca71a4736587ce9e0af73d2b6b21e2317acb49da0d"
+      "sha256": "22aebcd1063e9ea29d9f8884f3b16c0bf01ad08e3effd654a070742232e60f4e"
     },
     {
       "bytes": 13982,
@@ -12904,7 +12904,7 @@
     }
   ],
   "generatedBy": "manual-reviewed-android-public-promotion/v1",
-  "internalSourceSha": "d1825401926248176c8f0be9edf861b014f16fee",
+  "internalSourceSha": "9b214c2b0f2aa22ef6bc03699f72282cc1c04f50",
   "schemaVersion": 2,
   "version": "2.3.1"
 }
