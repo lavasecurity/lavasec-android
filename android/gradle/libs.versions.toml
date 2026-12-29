@@ -6,7 +6,7 @@ googleId = "1.2.1"
 # Credential Manager's Google adapter already resolves this FIDO2 runtime. The public local
 # authenticator-availability probe also needs its API on the app's compile classpath.
 googleFido = "21.3.1"
-agp = "9.3.0"
+agp = "9.5.3"
 kotlin = "2.5.0"
 composeBom = "2026.12.00"
 activityCompose = "1.13.0"
@@ -28,8 +28,8 @@ workManager = "2.12.0"
 window = "1.5.1"
 # React Native foreground host (Android). hermes is the Hermes V1 runtime
 # artifact name pinned by react-native 0.87.1's sdks/hermes-engine/version.properties.
-reactNative = "0.87.1"
-hermes = "250829098.0.17"
+reactNative = "0.89.1"
+hermes = "260318099.0.9"
 # Offline QR decode for the camera filter-import path. Apache-2.0, pure Java, no
 # network/Play-Services runtime: the scanner never leaves the device.
 zxing = "3.6.0"
