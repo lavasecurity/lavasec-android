@@ -225,8 +225,15 @@ jobs:
           ANDROID_AVD_HOME: ${{ runner.temp }}/android-user/avd
         run: |
           set -euo pipefail
-          sdkmanager "build-tools;36.0.0" "emulator" \
-            "system-images;android-${API_LEVEL};google_apis;x86_64"
+          # A truncated SDK archive ("Error on ZipFile unknown archive") failed this step
+          # once before any test had started. Download again; no test result is involved.
+          for attempt in 1 2 3; do
+            if sdkmanager "build-tools;36.0.0" "emulator" \
+              "system-images;android-${API_LEVEL};google_apis;x86_64"; then break; fi
+            (( attempt < 3 )) || exit 1
+            echo "::warning::The emulator SDK download failed (attempt $attempt of 3); downloading it again."
+            sleep $((attempt * 10))
+          done
           test -c /dev/kvm
           sudo chmod 666 /dev/kvm
           # Recent command-line tools and the emulator can disagree about the

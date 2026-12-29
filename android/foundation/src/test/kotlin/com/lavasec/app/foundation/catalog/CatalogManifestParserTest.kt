@@ -162,6 +162,27 @@ class CatalogManifestParserTest {
     }
 
     @Test
+    fun `accepts a signed catalog and reads it like an unsigned one`() {
+        val signed = CatalogTestFixtures.manifestJson(
+            sources = listOf(CatalogTestFixtures.sourceJson(id = "approved-on")),
+            extra = listOf(
+                "withdrawn_sources" to "[\"retired-list\"]",
+                "catalog_authorization" to CatalogTestFixtures.obj(
+                    "format" to "1",
+                    "key_id" to CatalogTestFixtures.str("fixture"),
+                    "payload" to CatalogTestFixtures.str("e30="),
+                    "signature" to CatalogTestFixtures.str("AA=="),
+                ),
+            ),
+        )
+
+        assertEquals(
+            CatalogTestFixtures.parseAccepted(validManifest()),
+            CatalogTestFixtures.parseAccepted(signed),
+        )
+    }
+
+    @Test
     fun `rejects missing required fields`() {
         val missingSchema = validManifest().replaceFirst("\"schema_version\":2,", "")
         val missingId = CatalogTestFixtures.manifestJson(

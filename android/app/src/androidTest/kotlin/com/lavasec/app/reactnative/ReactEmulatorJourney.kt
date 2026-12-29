@@ -1318,7 +1318,11 @@ internal class ReactEmulatorJourney(private val uiAutomationFlags: Int = 0) : Au
         }
         if (field == null) {
             dumpEditableFieldDiagnostics(label, "lookup-timeout")
-            fail("Timed out waiting for the exact editable UI field '$label'. ${windowMetadata()}")
+            // The dump above goes to logcat, which API 28's small buffer evicts before it is saved.
+            // Name every editable control here too, including one that is attached but off screen.
+            val editable = nodes().filter { it.packageName?.toString() == context.packageName && (it.isEditable || hasSetText(it)) }
+            fail("Timed out waiting for the exact editable UI field '$label'. ${windowMetadata()}. " +
+                "Editable controls, hidden ones included: ${editable.take(6).joinToString(" | ") { editableMetadata(it, label) }}")
         }
         val target = checkNotNull(field)
         println("LAVA_JOURNEY_SET_TEXT_TARGET label=$label ${editableMetadata(target, label)}")
