@@ -132,12 +132,13 @@ class AndroidFoundationContractTest(unittest.TestCase):
             "debugApplicationIdSuffix": ".debug",
             "minSdk": 28,
             "compileSdk": 37,
+            "compileSdkMinor": 1,
             "targetSdk": 36,
             "agp": "9.3.0",
             "gradle": "9.5.0",
             "java": 17,
             "kotlin": "2.4.10",
-            "composeBom": "2026.09.00",
+            "composeBom": "2026.12.00",
         }
 
         self.assertTrue(CONTRACT_PATH.is_file(), f"missing {CONTRACT_PATH}")
@@ -2586,13 +2587,13 @@ internal object com {
         catalog = tomllib.loads(self.read(str(catalog_path.relative_to(ROOT))))
         self.assertEqual("9.3.0", catalog["versions"]["agp"])
         self.assertEqual("2.4.10", catalog["versions"]["kotlin"])
-        self.assertEqual("2026.09.00", catalog["versions"]["composeBom"])
+        self.assertEqual("2026.12.00", catalog["versions"]["composeBom"])
         self.assertEqual("1.13.0", catalog["versions"]["activityCompose"])
         self.assertEqual("1.11.0", catalog["versions"]["coroutines"])
         self.assertEqual("4.13.2", catalog["versions"]["junit"])
         self.assertEqual("1.7.0", catalog["versions"]["androidxTestCore"])
-        self.assertEqual("4.16.1", catalog["versions"]["robolectric"])
-        self.assertEqual("21.0.0", catalog["versions"]["googleFido"])
+        self.assertEqual("4.18.1", catalog["versions"]["robolectric"])
+        self.assertEqual("21.3.1", catalog["versions"]["googleFido"])
         self.assertEqual(
             {"module": "com.google.android.gms:play-services-fido", "version": {"ref": "googleFido"}},
             catalog["libraries"]["google-fido"],
@@ -2655,6 +2656,7 @@ internal object com {
     def test_app_has_fixed_sdk_ids_versions_and_no_release_signing(self) -> None:
         app = self.read("android/app/build.gradle.kts")
         self.assertIn("compileSdk = 37", app)
+        self.assertIn("compileSdkMinor = 1", app)
         self.assertIn('applicationId = "com.lavasec.app"', app)
         self.assertIn("minSdk = 28", app)
         self.assertIn("targetSdk = 36", app)

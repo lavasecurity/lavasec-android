@@ -143,6 +143,7 @@ PRODUCT_BUILD_CONTRACT = """plugins {
 android {
     namespace = "com.lavasec.app.product"
     compileSdk = 37
+    compileSdkMinor = 1
     defaultConfig { minSdk = 28 }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -165,6 +166,7 @@ PRESENTATION_BUILD_CONTRACT = """plugins {
 android {
     namespace = "com.lavasec.app.presentation"
     compileSdk = 37
+    compileSdkMinor = 1
     defaultConfig { minSdk = 28 }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -1188,6 +1190,7 @@ def verify_module_builds(root: Path, contract: dict[str, object], errors: list[s
         )
         exact_assignment(source, "namespace", f'"{namespace}"', relative, errors)
         exact_assignment(source, "compileSdk", str(contract["compileSdk"]), relative, errors)
+        exact_assignment(source, "compileSdkMinor", str(contract["compileSdkMinor"]), relative, errors)
         exact_assignment(source, "minSdk", str(contract["minSdk"]), relative, errors)
         if module != "app" and "isIncludeAndroidResources" in source:
             # Robolectric runs these tests, and a library's test target otherwise follows compileSdk.

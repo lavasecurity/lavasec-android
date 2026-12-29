@@ -114,7 +114,7 @@ class AndroidWorkflowContractTest(unittest.TestCase):
         self.assertEqual(
             1,
             source.count(
-                "uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1"
+                "uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1"
             ),
         )
         self.assertEqual(1, source.count("persist-credentials: false"))
@@ -130,16 +130,17 @@ class AndroidWorkflowContractTest(unittest.TestCase):
         self.assertEqual(
             1,
             source.count(
-                "uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1"
+                "uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0"
             ),
         )
         self.assertEqual(
             1,
             source.count(
-                "uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3.2.2"
+                "uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4"
             ),
         )
-        self.assertEqual(1, source.count('"platforms;android-37.0"'))
+        # The app compiles against 37.1; the React Native libraries compile against 37.0.
+        self.assertEqual(1, source.count('"platforms;android-37.0" "platforms;android-37.1"'))
         self.assertEqual(1, source.count('"build-tools;36.0.0"'))
         self.assertEqual(1, source.count('"ndk;27.2.12479018"'))
         self.assertEqual(1, source.count('"cmake;3.30.5"'))
@@ -224,6 +225,28 @@ class AndroidWorkflowContractTest(unittest.TestCase):
                 published = self.read(path)
                 self.assertNotIn("android-engines-", published)
                 self.assertNotIn("ccache", published)
+
+    def test_robolectric_images_are_fetched_before_the_tests_and_cached_only_for_checks(self) -> None:
+        fetch = "ci/android_robolectric_images.py"
+        unit = _job(_executable_source(self.read(WORKFLOW)), "unit-tests")
+        cache = unit.split("- name: Reuse the Android images that Robolectric tests run on", 1)[1].split("- name:", 1)[0]
+        self.assertIn("uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9", cache)
+        self.assertIn("path: ~/.m2/repository/org/robolectric\n", cache)
+        # The script names the Robolectric version, the SDK levels and the checksums.
+        self.assertIn("key: robolectric-images-${{ hashFiles('" + fetch + "') }}\n", cache)
+        self.assertNotIn("restore-keys", cache)
+        self.assertNotIn("cache-hit", unit)  # a restored cache is checked too
+        order = [unit.index(step) for step in ("uses: actions/cache@", "run: python3 " + fetch, "./gradlew")]
+        self.assertEqual(sorted(order), order)
+        for name, command in (("android-release.yml", "run: python3 " + fetch),
+                              ("tag-release.yml", "run: python3 source/" + fetch)):
+            path = ROOT / ".github/workflows" / name
+            if path.is_file():  # tag-release.yml is internal
+                with self.subTest(workflow=name):
+                    published = _executable_source(self.read(path))
+                    self.assertNotIn("actions/cache", published)
+                    build = _job(published, "build")
+                    self.assertLess(build.index(command), build.index("testDebugUnitTest"))
 
     def test_rn_tests_and_native_build_precede_packaged_asset_checks(self) -> None:
         source = self.read(WORKFLOW)

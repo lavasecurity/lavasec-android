@@ -33,7 +33,7 @@ checks exercise device APIs; they do not establish real-network VPN behavior,
 Play purchases, OAuth, backup interoperability, TalkBack, or physical-device
 lifecycle qualification. Those remain separate release acceptance gates.
 
-The source and protected release controller use JDK 21, Node 22, Android SDK 37,
+The source and protected release controller use JDK 21, Node 22, Android SDK 37.0 and 37.1,
 and the same `scripts/prepare-wireguard-core-android.sh`. That script installs
 NDK 27.2.12479018 and cargo-ndk 3.5.4, then uses the engine's checked-in Rust
 toolchain and Cargo lockfile. Every app build job also explicitly installs

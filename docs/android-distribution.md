@@ -50,8 +50,8 @@ step that fetches shared UI from the private development source. Provenance
 records the original source identifier and immutable revision without requiring
 access to it. Public source export retains no private Git history.
 
-Use JDK 21, Node 22 (RN supports `^22.13.0 || ^24.3.0 || >= 26.0.0`), SDK platform
-37.0, build-tools 36.0.0, NDK 27.2.12479018, CMake 3.30.5, Rust 1.94.0 and
+Use JDK 21, Node 22 (RN supports `^22.13.0 || ^24.3.0 || >= 26.0.0`), SDK platforms
+37.0 and 37.1, build-tools 36.0.0, NDK 27.2.12479018, CMake 3.30.5, Rust 1.94.0 and
 cargo-ndk 3.5.4. The Gradle distribution and rustup bootstrap are checksum pinned;
 Cargo/npm dependencies use lockfiles. Runtime React Native/Hermes, native and
 Gradle license compatibility must be audited for the exact resolved graph before

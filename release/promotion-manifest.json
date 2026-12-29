@@ -6,7 +6,7 @@
     "ThirdParty/wireguard-core/Cargo.lock": "3bc4467f7536f5842f4af99e2299425e42c98be242753e34a1fb926f132070a2",
     "ThirdParty/wireguard-core/boringtun/Cargo.lock": "58cb1b5678ed462e5e76f3bbe99c37554fe2df0b9523d7e21edcf32352c840be",
     "ThirdParty/wireguard-core/rust-toolchain.toml": "8d24c7cfe6635d35c40d0e9779ab96566a419b724128558cc8c870819cb5021d",
-    "android/gradle/libs.versions.toml": "e7536664c0ef5928db24a7a5a1049446d6e954717135b38104b42363845e431a",
+    "android/gradle/libs.versions.toml": "65f58903d0dc4a288846d34878230421b99481e8051f226f22efd9d9de4299f8",
     "android/gradle/wrapper/gradle-wrapper.properties": "850a5b98774ac3cf05eac014ed4b84970c289c0c5f141fde0c55b3c5bc6bc193",
     "android/react-native/package-lock.json": "859aac3d8c17fbed8fbbe466b723d012e9366eabfb3e3817da48b2a28a66827e"
   },
@@ -18,7 +18,7 @@
       "packageName": "com.lavasec.app"
     }
   },
-  "exportTreeSha256": "8e0fa916d5e6fd59c72e8185af8175f4dde25eebddfeb4cd97d007cf18dcd54a",
+  "exportTreeSha256": "2262d6edcd385a649fa52b7350cd0900092e4b5d66504831a88e2a2516dc7a05",
   "files": [
     {
       "bytes": 258,
@@ -39,34 +39,34 @@
       "sha256": "375323969457bcff8e09aa0e6c168cb54aed59bc2a4018c195c25d280daed511"
     },
     {
-      "bytes": 19577,
+      "bytes": 19602,
       "mode": "100644",
       "path": ".github/workflows/android-device.yml",
-      "sha256": "4888db616fd321f6da971635560748ca448b87ce03e84dab9db5762f7e3a33c9"
+      "sha256": "0c2ea6d47286da669821e26656ad6e20e602c4c1fb845ddbf2613a2b4836edd9"
     },
     {
-      "bytes": 24880,
+      "bytes": 25174,
       "mode": "100644",
       "path": ".github/workflows/android-release.yml",
-      "sha256": "00f67d1036dd2f5c8fec5cca36e429cb15b9d4893947936dbbdabc50c4c21e4e"
+      "sha256": "d1e83ed17706b73209fb9b97a17c573bd663ed749b0de698db55ac3291a70b60"
     },
     {
-      "bytes": 37565,
+      "bytes": 38547,
       "mode": "100644",
       "path": ".github/workflows/android.yml",
-      "sha256": "d57d471ba62f68e3ae8facb6ff652a626fb7e13eb826104fb5766b155a04fe04"
+      "sha256": "a9c19b73e24df368a8c33e86445f82fe0cac3f04a276ad75d557ca3dcdf16fcf"
     },
     {
-      "bytes": 2049,
+      "bytes": 2085,
       "mode": "100644",
       "path": ".github/workflows/codeql.yml",
-      "sha256": "53f3e8172a33e2edf1ebaa2e21f7e58d5e11b59547dcaf22b07b07956d15e622"
+      "sha256": "d0caa8c64136d1e6a1675c8b81b57bb260e43e18b5d35dee553c0ce8b2b09835"
     },
     {
-      "bytes": 4558,
+      "bytes": 4583,
       "mode": "100644",
       "path": ".github/workflows/fdroid.yml",
-      "sha256": "11b7271956b06eb5553bf0118ad0ca75bd5083880e72986b5301cc7f6cdd880a"
+      "sha256": "b8f7fac3022a6ee3cc7a9d947259529b716f984a57db28515bf623256f0e9756"
     },
     {
       "bytes": 389,
@@ -78,7 +78,7 @@
       "bytes": 7887,
       "mode": "100644",
       "path": ".github/workflows/wireguard-core-android.yml",
-      "sha256": "05dc344c7a489b08705247aef748c67882aa64f23618d0bf0aeeeaac371db4e2"
+      "sha256": "aeb99a26e5b82e59e132f0850eff05800ab3d94265e82261406c758f6ca8de8e"
     },
     {
       "bytes": 1415,
@@ -105,10 +105,10 @@
       "sha256": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0"
     },
     {
-      "bytes": 4336,
+      "bytes": 4346,
       "mode": "100644",
       "path": "README.md",
-      "sha256": "2bb93608580e963b2b84d7b766449f452d05c1d1c25edd41d46bf54c5494a73e"
+      "sha256": "aa516570eeef128487b7bfc30cde79d7372bb1643eb384468d16c1e39a672593"
     },
     {
       "bytes": 430,
@@ -519,10 +519,10 @@
       "sha256": "69142e2f11fa71f2983663fe19dab03f96c6faf2a32e781fc41541d0e2535b70"
     },
     {
-      "bytes": 21220,
+      "bytes": 21244,
       "mode": "100644",
       "path": "android/app/build.gradle.kts",
-      "sha256": "96456f31e7ed2cacafc32b9ba2845d9da2862fa773275cd36a7e60d2f36b7d4c"
+      "sha256": "32f47d2d07e9f1c8086a16f075cd3af6a967fba64a8298fee6b69de20ce5dedd"
     },
     {
       "bytes": 1759,
@@ -5121,10 +5121,10 @@
       "sha256": "423c6ec75fc2f39863601b0f0658cc86b6eeb1818a1adf2b8d13f63b737acb43"
     },
     {
-      "bytes": 977,
+      "bytes": 1001,
       "mode": "100644",
       "path": "android/design-system/build.gradle.kts",
-      "sha256": "def4e1aec9b617179860dad8a1f51f319e621a8cf7fe95422135dc7c7255e24b"
+      "sha256": "d8d95dfec0d6a62fec9a33e80f4a01126082f6de0b3e5c0de3db032f05e91061"
     },
     {
       "bytes": 11357,
@@ -5235,10 +5235,10 @@
       "sha256": "b237bde7d446e70d0765a377777f32ed6fe532d64ad6de81be7b3f275bdabe91"
     },
     {
-      "bytes": 430,
+      "bytes": 454,
       "mode": "100644",
       "path": "android/foundation/build.gradle.kts",
-      "sha256": "ef1cb10a4fcb76ab67a1a9c12f37a532f45de3cfb539a874a5ca18126fa6f59d"
+      "sha256": "6ed3f9cb6b8b457e19067fbc4100caa4b13941a768c8334d23dbc5f11ab9f835"
     },
     {
       "bytes": 60,
@@ -7020,7 +7020,7 @@
       "bytes": 4554,
       "mode": "100644",
       "path": "android/gradle/libs.versions.toml",
-      "sha256": "e7536664c0ef5928db24a7a5a1049446d6e954717135b38104b42363845e431a"
+      "sha256": "65f58903d0dc4a288846d34878230421b99481e8051f226f22efd9d9de4299f8"
     },
     {
       "bytes": 48462,
@@ -7047,10 +7047,10 @@
       "sha256": "5c0a21ecd6b3a6292e0746bff3b75fd2d8f47b9ff226ce53dc22b30184ef3bec"
     },
     {
-      "bytes": 471,
+      "bytes": 495,
       "mode": "100644",
       "path": "android/platform-contracts/build.gradle.kts",
-      "sha256": "d768190869a852d521994918f4fd85242d2676193abfbf982a9510946839c1e4"
+      "sha256": "70b7d3625914022dfd84331043ef9ec18063de46e5135dde29f3fae2009419bf"
     },
     {
       "bytes": 17930,
@@ -7359,10 +7359,10 @@
       "sha256": "7218c57e490be28a445ed5539538c61818bd71f8541c0f30580646cc425eb856"
     },
     {
-      "bytes": 1168,
+      "bytes": 1192,
       "mode": "100644",
       "path": "android/presentation/build.gradle.kts",
-      "sha256": "2206d700293c70403d69a14e2a35fe25e1e66b89f053ede78bc2b1c39afdb547"
+      "sha256": "16e833fe4f32df7136bd21a47222cf755e477f8805b183d1272f114413a5903d"
     },
     {
       "bytes": 64,
@@ -7587,10 +7587,10 @@
       "sha256": "cecfd9398394b778b4dc71e81113aa310cc31c02c3f60791957fd12935d8c04d"
     },
     {
-      "bytes": 28119,
+      "bytes": 28051,
       "mode": "100644",
       "path": "android/presentation/src/main/kotlin/com/lavasec/app/presentation/settings/SecuritySettingsScreen.kt",
-      "sha256": "25cf0a607811fc09cbf0216abf75e6e9b1ed4b10a42d3ff8797838fbded772d4"
+      "sha256": "bbb13beec6ec0628bef52dd891af7ac73bf61df89aab8e9dcc46f74ee5d2a1a1"
     },
     {
       "bytes": 14824,
@@ -7701,10 +7701,10 @@
       "sha256": "1612ce4f6127489cfa44b867a0d4ad3d9cf007d471404a9774cd754d34b142c7"
     },
     {
-      "bytes": 36877,
+      "bytes": 37102,
       "mode": "100644",
       "path": "android/presentation/src/test/kotlin/com/lavasec/app/presentation/activity/ActivityPresentationTest.kt",
-      "sha256": "51f5fda1ab44d2ce9bc8433272d9e9a99e336134e46b155f25b1c4425f7e3e59"
+      "sha256": "624011148000f26de9f845898521f192c1f216ce92a07f722176070cef8c652e"
     },
     {
       "bytes": 65764,
@@ -7845,10 +7845,10 @@
       "sha256": "1c5810e1c24521d6f7374485f49e554f5e1a1fa36b852f1d289dd03fddb3635c"
     },
     {
-      "bytes": 14964,
+      "bytes": 16905,
       "mode": "100644",
       "path": "android/presentation/src/test/kotlin/com/lavasec/app/presentation/settings/SecuritySettingsScreenTest.kt",
-      "sha256": "d3d9a3755810d15ed5b2f23207658162ad6a4aea1ff8101c7741de326cfa9a3e"
+      "sha256": "404eed275c1f6ea5f6f272ffc2a548cbc42c64d4da4d8e723ea09077167dd719"
     },
     {
       "bytes": 2908,
@@ -7863,10 +7863,10 @@
       "sha256": "ce01fd27864f3443c2a2fd3ae577c50a3b65cbfd43abd5cebf4c31abfc88b3ea"
     },
     {
-      "bytes": 470,
+      "bytes": 494,
       "mode": "100644",
       "path": "android/product/build.gradle.kts",
-      "sha256": "844812ec04caa7785db7e5e4f942635e8985bf064cfe584ab09fc511baa880b8"
+      "sha256": "e5bb8602663f14ec3a2d84d87ecd6b77e204b8faca76465da6f1243278dcd569"
     },
     {
       "bytes": 2278,
@@ -10929,10 +10929,10 @@
       "sha256": "17660204cb5773348b6983012efe92d0d2e6dc566fbcfe115697576c4c25a231"
     },
     {
-      "bytes": 395,
+      "bytes": 419,
       "mode": "100644",
       "path": "android/test-support/build.gradle.kts",
-      "sha256": "c4e7981bef53dbd1233d5d13d48defef98c9baa18e953d3cf77615b2bad4c6b6"
+      "sha256": "a743e9497a2646e5b0daa406395ac6943213172aa82ef1c0ea6bf580669750c1"
     },
     {
       "bytes": 100,
@@ -10941,10 +10941,10 @@
       "sha256": "49d9f58a6924f45ecdfcf58be5b4c7874151e432ebda56b9370537b609cc4e52"
     },
     {
-      "bytes": 1294,
+      "bytes": 1318,
       "mode": "100644",
       "path": "android/vpn/build.gradle.kts",
-      "sha256": "48cb45d27c4363903213700b3932be84602127fd66909ab662503ee0de22c0be"
+      "sha256": "622cf25f821db5e88ec3bfbd01a84f845bbcbcaf2855444bef9e0c738771d2e2"
     },
     {
       "bytes": 146,
@@ -12333,6 +12333,12 @@
       "sha256": "8ade23ff4f8b0778ed6c10c475e9ab8274383bea288c4808c767c36da6f66cb5"
     },
     {
+      "bytes": 4393,
+      "mode": "100644",
+      "path": "ci/android_robolectric_images.py",
+      "sha256": "87d8824b2fd55a9f9137d10955a2f8e4285784a4470cac50644ee2539ab2bfee"
+    },
+    {
       "bytes": 41566,
       "mode": "100644",
       "path": "ci/android_talkback_inputreader.py",
@@ -12429,10 +12435,10 @@
       "sha256": "fef03e41aba597d7e696d6ff48707aab998c95962375568a0f2f7867a45eaa11"
     },
     {
-      "bytes": 142208,
+      "bytes": 142292,
       "mode": "100644",
       "path": "ci/test_android_foundation_contract.py",
-      "sha256": "fa83dbd5e0eb4ba2fc1b7ce11b8aafcbeb21a41e8212523b7b728f541c5ab135"
+      "sha256": "5da252dc70c812a4d4362244f190d89d659adb19157650e0b3ccb4b33cc06d60"
     },
     {
       "bytes": 7802,
@@ -12483,10 +12489,10 @@
       "sha256": "d3441e1ed883922d21e876a40d3f7b0daef1163fff2845bca8d3b86677711198"
     },
     {
-      "bytes": 21527,
+      "bytes": 21551,
       "mode": "100644",
       "path": "ci/test_android_product_boundary.py",
-      "sha256": "55e41f1e20cad4eab1606f9b379ca4c005e791cadf4f3ad5259c52118af21213"
+      "sha256": "94d9f6ddb3baefd665062ae20502ad5b587a1c41212d0a99e8dd019c7d530cf0"
     },
     {
       "bytes": 14183,
@@ -12525,16 +12531,22 @@
       "sha256": "824a0a61d9ee33950ecab7190029bb617f2c7d3b1e9adff03408f530c0885910"
     },
     {
+      "bytes": 6030,
+      "mode": "100644",
+      "path": "ci/test_android_robolectric_images.py",
+      "sha256": "54cdadc63a7ef459d84ae8a6e60a7065997bed4bb94f80cd16212c82850a22bd"
+    },
+    {
       "bytes": 23026,
       "mode": "100644",
       "path": "ci/test_android_talkback_inputreader.py",
       "sha256": "0002f3278a3ab362254a5bd14ddfeb1a8a0d319d817d2767050af3a6255dc334"
     },
     {
-      "bytes": 133827,
+      "bytes": 135529,
       "mode": "100644",
       "path": "ci/test_android_workflow.py",
-      "sha256": "37f67bfb17684e72043f8912d4315a06b52dfe3f4758234156ff80d1c0e7dcf7"
+      "sha256": "9699f1af336d41da1bf9e0f2e60b6ea9d1f94671e869e1269573be321c4c1cc6"
     },
     {
       "bytes": 3767,
@@ -12567,10 +12579,10 @@
       "sha256": "b0cd841f08e67fc6406302c3f5b11b8e243bc15bbcd69a25cca858a19712d0e6"
     },
     {
-      "bytes": 634,
+      "bytes": 658,
       "mode": "100644",
       "path": "contracts/android-foundation.json",
-      "sha256": "62cb8e064e0c162328ba34259e3ae871936fde480f5ee2bb4d2361d61c7620f0"
+      "sha256": "1d5fa1f8a2f3f63b6d22fd2a4c06ca523cfaee7b0792bd4266ea7d63a0fe1993"
     },
     {
       "bytes": 16296,
@@ -12657,10 +12669,10 @@
       "sha256": "f23b668256d6ebd51059a92376e869bed15ef713e364bb8968b98fbc689e73ed"
     },
     {
-      "bytes": 5641,
+      "bytes": 7105,
       "mode": "100644",
       "path": "docs/android-ci.md",
-      "sha256": "2df8bdad220ab4229a4b170f3734f943dca8bf5e50e2f6bf03ac2a8ba7ca7334"
+      "sha256": "1524409332d70d9f316217a059edae7cce760851c42a59af82f2cff3adbfa5e4"
     },
     {
       "bytes": 9398,
@@ -12669,10 +12681,10 @@
       "sha256": "8c14785a91af30667752266bb6034d02ff6aef60762a16f07657c3a219a15fb4"
     },
     {
-      "bytes": 7510,
+      "bytes": 7520,
       "mode": "100644",
       "path": "docs/android-distribution.md",
-      "sha256": "015c403048c5d3460ebc52c36064cc2b1294ce401d2795b4bc97ed80b44c256a"
+      "sha256": "7cb6c965e4f8e905fbb4b47fe2240a4d113729d1db634c8e87b250635d00e3f1"
     },
     {
       "bytes": 7402,
@@ -12681,10 +12693,10 @@
       "sha256": "98b4c725937310de208f68edd36cb55d988c50bf58d9b596fc8a73ac3041762c"
     },
     {
-      "bytes": 8364,
+      "bytes": 8375,
       "mode": "100644",
       "path": "docs/android-release-ci.md",
-      "sha256": "957d191bd7da3ca59c2e8cf4cb1d0d65f46851f36ec1703413d64260a16664d0"
+      "sha256": "17d866f685e88e13f0b62f58340489ec6b30c19342d721a243b4460c1013a9ee"
     },
     {
       "bytes": 58880,
@@ -12693,16 +12705,16 @@
       "sha256": "975115109002825e417a0794101e83149a87b58ef4cf864fe352d2901cf8ca3f"
     },
     {
-      "bytes": 13486,
+      "bytes": 13497,
       "mode": "100644",
       "path": "docs/android-rn-release-handoff.md",
-      "sha256": "4e6d492b1633fb948f17cf41aa8284b3148cb60955242290286605e3eb50405c"
+      "sha256": "1a3d244bb47087b514cbd93632e0b76945b831f94da86fac760dc177afdd0854"
     },
     {
-      "bytes": 35549,
+      "bytes": 35559,
       "mode": "100644",
       "path": "docs/parity/first-build.md",
-      "sha256": "b4a9b4f957b7d16d669d5f2432dcced9031ab9534e5df1b020c8bdfe5871a818"
+      "sha256": "7934d9e96500f87a105cd6702f85b306ace7c70ffe50e2b1a01206354bd98fcd"
     },
     {
       "bytes": 12230,
@@ -12777,10 +12789,10 @@
       "sha256": "8c60c3b1a418cfa3c4e2330e3bbe2434eeabcca8560b8552988515ced9deca24"
     },
     {
-      "bytes": 1662,
+      "bytes": 1673,
       "mode": "100644",
       "path": "release/fdroid/com.lavasec.app.foss.yml",
-      "sha256": "c040859516bc30a6eb8ca374fc22b9e55ed94a9ce068e83103d7cb7dca1e2ffd"
+      "sha256": "58df82f39013e69297dacf9cb8841cbfa7ea50bc2f5e9c1836cac2acddea43d0"
     },
     {
       "bytes": 3163,
@@ -12873,10 +12885,10 @@
       "sha256": "2dd237d56ddefa16de570ad1c36c881e62c7dad9364e73fc093ffcc07c7a2d02"
     },
     {
-      "bytes": 101730,
+      "bytes": 101882,
       "mode": "100755",
       "path": "scripts/verify-android-foundation",
-      "sha256": "f40f94e834f5b5e053f59abd0fa7998f2d3a055c3406fd09bbf765000775b664"
+      "sha256": "f2fab75d5a88886c5009e4fac9a91207955572fc18efa77bcb9922dfa91a758f"
     },
     {
       "bytes": 880,
@@ -12886,7 +12898,7 @@
     }
   ],
   "generatedBy": "manual-reviewed-android-public-promotion/v1",
-  "internalSourceSha": "20a127462a38960c66ff570eb9c22135ba31373b",
+  "internalSourceSha": "fe3e3f8d36fe94dfcc607b50204175917fc24f17",
   "schemaVersion": 2,
   "version": "2.3.1"
 }
