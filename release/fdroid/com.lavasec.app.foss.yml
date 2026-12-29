@@ -34,7 +34,7 @@ Builds:
     ndk: 27.2.12479018
 
 MaintainerNotes: |-
-  Use JDK 21, Node 22, Android SDK 37 with CMake 3.30.5, rustup with
+  Use JDK 21, Node 22, Android SDK 37.0 and 37.1 with CMake 3.30.5, rustup with
   Rust 1.94.0 and all four Android targets, and cargo-ndk 3.5.4.
   Review the resolved native, JavaScript and Gradle licenses and prepare
   these source-build tools on the buildserver before inclusion.

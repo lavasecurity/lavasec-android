@@ -43,7 +43,8 @@ App compile and Android build reuse two caches:
   lockfile, toolchain pin and build script is unchanged.
 - **C++ objects:** ccache, which compares each file, flag and compiler.
 
-Release, F-Droid and tag builds use neither cache.
+Release, F-Droid and tag builds use neither cache. Android Unit Tests has its own cache
+for [Robolectric images](#android-images-for-robolectric-tests).
 
 Draft PRs do not occupy build runners. Marking ready, changing `full-build`, or
 converting back to draft refreshes checks and cancels obsolete PR work. Main
@@ -66,6 +67,25 @@ A docs/JS scope receipt is not fresh native or device qualification. Device and
 optimized-startup evidence remain tied to the exact built source and APK. Source
 publication does not claim store approval or F-Droid admission.
 
+## Android images for Robolectric tests
+
+Robolectric runs unit tests on Android system images, about 750 MB for the five SDK
+levels in use. It downloads a missing image during the test and does not retry, so one
+refused download from Maven Central used to fail whole test classes.
+`ci/android_robolectric_images.py` now fetches the images before the tests start:
+
+- It tries Maven Central, then Google's mirror of it, in up to four rounds over about
+  three minutes. If an image is still missing, the job stops before any test runs.
+- It accepts only files that match the SHA-512 checksums in the script, whether they
+  come from a download or a cache.
+
+Android Unit Tests keeps the images in a cache. Its key changes with the script, which
+names the Robolectric version, the SDK levels and the checksums. An empty cache only
+means that the job downloads the images.
+
+Release and tag builds run the same script without the cache, so their test inputs never
+come from another run. F-Droid builds run no unit tests and need no images.
+
 ## Dependency updates
 
 Dependabot opens at most one pull request per ecosystem, plus one for npm security
@@ -75,8 +95,12 @@ public `main` has the new versions.
 
 - **ICU stays on 77.** It decides which domain names are valid, and 78 and later accept
   names that iOS rejects. Move it only together with iOS.
-- **`compileSdk` and `targetSdk` are separate.** Compose 1.12 and OkHttp 5.5 need
-  `compileSdk` 37. The app and the library tests still target 36.
+- **`compileSdk` and `targetSdk` are separate.** Compose 1.13 needs `compileSdk` 37.1. The
+  React Native libraries take a whole number, so they use 37.0 and builds install both.
+  The app and the library tests still target 36.
+- **Robolectric moves together with its images.** Repo Checks fails until
+  `ci/android_robolectric_images.py` names the new version, and the images and checksums
+  for it. It also fails when a test uses an SDK level that the script does not list.
 - **`setup-gradle` uses `cache-provider: basic`,** its open-source cache. The default
   loads a closed-source component under separate terms.
 

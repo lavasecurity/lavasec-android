@@ -6,6 +6,7 @@ plugins {
 android {
     namespace = "com.lavasec.app.presentation"
     compileSdk = 37
+    compileSdkMinor = 1
     defaultConfig { minSdk = 28 }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

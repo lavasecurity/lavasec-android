@@ -22,6 +22,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.test.platform.app.InstrumentationRegistry
 import com.lavasec.app.designsystem.LavaTheme
 import java.time.Instant
 import java.time.LocalDate
@@ -551,6 +552,8 @@ class ActivityPresentationTest {
 
     @Test
     fun `date dialog reset Close reopen and Show preserve draft authority and exact callbacks`() {
+        // Buttons take focus only in keyboard mode, and Compose tests start in touch mode.
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
         val selected = mutableListOf<Pair<LocalDate, LocalDate>>()
         val originalStart = LocalDate.of(2026, 7, 10)
         val originalEnd = LocalDate.of(2026, 7, 20)

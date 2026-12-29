@@ -595,18 +595,14 @@ fun AppUnlockOverlay(
     Box(
         modifier = modifier
             .fillMaxSize()
-            // The gate must genuinely block: an opaque surface hides the
-            // rendered protected screen, and the pointer consumer swallows
-            // every event outside the dialog column so no control behind the
-            // overlay can receive a tap or scroll.
+            // The gate must genuinely block: an opaque surface hides whatever is
+            // behind it, and a pointer input on that surface takes the hit, so no
+            // control behind the overlay can receive a tap or scroll. It must not
+            // consume the events: that cancels the taps on its own buttons as soon
+            // as the finger moves.
+            // pinned: SecuritySettingsScreenTest
             .background(MaterialTheme.colorScheme.background)
-            .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) {
-                        awaitPointerEvent().changes.forEach { it.consume() }
-                    }
-                }
-            }
+            .pointerInput(Unit) {}
             .testTag("app_unlock_overlay"),
         contentAlignment = Alignment.Center,
     ) {

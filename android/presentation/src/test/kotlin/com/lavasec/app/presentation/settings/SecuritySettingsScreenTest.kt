@@ -1,15 +1,25 @@
 package com.lavasec.app.presentation.settings
 
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
 import com.lavasec.app.designsystem.LavaTheme
 import com.lavasec.app.foundation.security.LockTimeoutOption
@@ -30,6 +40,47 @@ import org.robolectric.annotation.Config
 class SecuritySettingsScreenTest {
     @get:Rule
     val compose = createComposeRule()
+
+    @Test
+    fun `unlock gate accepts a tap from a finger that moves slightly`() {
+        val unlocks = mutableListOf<String>()
+        compose.setContent { LavaTheme { AppUnlockOverlay(wrongPasscode = false, onUnlock = { unlocks += it }) } }
+
+        compose.onNodeWithTag("app_unlock_passcode_field").performTextInput("1234")
+        compose.onNodeWithTag("app_unlock_submit").performTouchInput {
+            down(center)
+            moveBy(Offset(1f, 1f))
+            up()
+        }
+
+        compose.runOnIdle { assertEquals(listOf("1234"), unlocks) }
+    }
+
+    @Test
+    fun `unlock gate keeps taps and scrolls from the content behind it`() {
+        var taps = 0
+        val scroll = ScrollState(0)
+        compose.setContent {
+            LavaTheme {
+                Box(Modifier.requiredWidth(320.dp).requiredHeight(640.dp)) {
+                    Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+                        Box(Modifier.requiredWidth(320.dp).requiredHeight(2_000.dp).clickable { taps += 1 })
+                    }
+                    AppUnlockOverlay(wrongPasscode = false, onUnlock = {})
+                }
+            }
+        }
+
+        compose.onNodeWithTag("app_unlock_overlay").performTouchInput {
+            click(Offset(width / 2f, 8f))
+            swipe(start = Offset(8f, height - 8f), end = Offset(8f, 8f))
+        }
+
+        compose.runOnIdle {
+            assertEquals(0, taps)
+            assertEquals(0, scroll.value)
+        }
+    }
 
     @Test
     fun `unavailable state renders the honest panel without controls`() {
