@@ -1166,6 +1166,8 @@ class LavaReactComponentMatrixTest {
             // purchase.refresh performs product loading followed by purchase querying, each
             // bounded by NativePlayBilling.awaitPlayOperation's actual 15 s RPC deadline.
             // Wait for both native owners, not only snapshot.checking (which omits loading).
+            // This settles the entitlement that assertOwned compares. It cannot show that a command
+            // has finished, so NativeCommandAdmission keeps these checks out of the mutation lane.
             journey.await("original native product-loading and purchase owners terminal", 35_000) {
                 assertOwned()
                 val controller = plusBackend?.controller?.state?.value

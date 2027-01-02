@@ -62,6 +62,39 @@ class NativeCommandAdmissionTest {
         assertEquals("closed", admission.run("filter.close") { "closed" })
     }
 
+    @Test fun `a slow Play check never refuses a settings change or filter edit`() = runBlocking {
+        val admission = NativeCommandAdmission()
+        val play = CompletableDeferred<Unit>()
+        val order = mutableListOf<String>()
+        val refresh = async(start = CoroutineStart.UNDISPATCHED) {
+            admission.run("purchase.refresh") { play.await(); order += "refresh"; "checked" }
+        }
+        // Leaving Upgrade sends this while its check may still be running.
+        val clear = async(start = CoroutineStart.UNDISPATCHED) {
+            admission.run("purchase.clearMessage") { order += "clear"; "cleared" }
+        }
+        assertEquals("set", admission.run("settings.set") { "set" })
+        assertEquals("editing", admission.run("filter.edit") { "editing" })
+        assertEquals(emptyList<String>(), order)
+        play.complete(Unit)
+        assertEquals("checked", refresh.await())
+        assertEquals("cleared", clear.await())
+        assertEquals(listOf("refresh", "clear"), order)
+    }
+
+    @Test fun `a Play check proceeds beside a held mutation while buying stays exclusive`() = runBlocking {
+        val admission = NativeCommandAdmission()
+        val release = CompletableDeferred<Unit>()
+        val publication = async(start = CoroutineStart.UNDISPATCHED) {
+            admission.run("filter.apply") { release.await(); "saved" }
+        }
+        assertEquals("checked", admission.run("purchase.refresh") { "checked" })
+        assertNull(admission.run("purchase.buy") { error("overlapping mutation") })
+        assertNull(admission.run("purchase.restore") { error("overlapping mutation") })
+        release.complete(Unit)
+        assertEquals("saved", publication.await())
+    }
+
     @Test fun `current search waits for the prior query lens while mutations and Stop keep their lanes`() = runBlocking {
         val admission = NativeCommandAdmission()
         val release = CompletableDeferred<Unit>()

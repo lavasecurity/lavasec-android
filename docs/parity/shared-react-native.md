@@ -279,3 +279,6 @@ numeric graph can represent exactly.
 Protection commands have a separate admission lane from filter publication and
 ordinary mutations. Stop/Pause can reach the protection owner while a save is
 suspended; the native security owner still admits only one authentication prompt.
+The Upgrade page's own Google Play check also has its own lane, so a slow answer
+from Play cannot refuse a settings change or filter edit. Buying and restoring
+stay in the mutation lane.

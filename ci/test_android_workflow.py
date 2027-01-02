@@ -226,10 +226,10 @@ class AndroidWorkflowContractTest(unittest.TestCase):
                 self.assertNotIn("android-engines-", published)
                 self.assertNotIn("ccache", published)
 
-    def test_robolectric_images_are_fetched_before_the_tests_and_cached_only_for_checks(self) -> None:
+    def test_robolectric_files_are_fetched_before_gradle_and_cached_only_for_checks(self) -> None:
         fetch = "ci/android_robolectric_images.py"
         unit = _job(_executable_source(self.read(WORKFLOW)), "unit-tests")
-        cache = unit.split("- name: Reuse the Android images that Robolectric tests run on", 1)[1].split("- name:", 1)[0]
+        cache = unit.split("- name: Reuse the files that Robolectric tests need", 1)[1].split("- name:", 1)[0]
         self.assertIn("uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9", cache)
         self.assertIn("path: ~/.m2/repository/org/robolectric\n", cache)
         # The script names the Robolectric version, the SDK levels and the checksums.
@@ -238,6 +238,10 @@ class AndroidWorkflowContractTest(unittest.TestCase):
         self.assertNotIn("cache-hit", unit)  # a restored cache is checked too
         order = [unit.index(step) for step in ("uses: actions/cache@", "run: python3 " + fetch, "./gradlew")]
         self.assertEqual(sorted(order), order)
+        for job in ("app-compile", "build"):  # lint reads the library, not the images
+            with self.subTest(job=job):
+                lint = _job(_executable_source(self.read(WORKFLOW)), job)
+                self.assertLess(lint.index(f"run: python3 {fetch} --library-only\n"), lint.index("lintDebug"))
         for name, command in (("android-release.yml", "run: python3 " + fetch),
                               ("tag-release.yml", "run: python3 source/" + fetch)):
             path = ROOT / ".github/workflows" / name

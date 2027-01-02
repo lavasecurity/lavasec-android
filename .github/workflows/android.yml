@@ -225,15 +225,15 @@ jobs:
       - name: Install Android SDK 37.0 and 37.1
         if: ${{ needs.changes.outputs.docs_only != 'true' }}
         run: sdkmanager "platforms;android-37.0" "platforms;android-37.1" "build-tools;36.0.0"
-      - name: Reuse the Android images that Robolectric tests run on
+      - name: Reuse the files that Robolectric tests need
         if: ${{ needs.changes.outputs.docs_only != 'true' }}
-        # The hashed script pins the Robolectric version, the SDK levels and each image's checksum.
-        # Published builds do not use this cache; they download the same pinned images.
+        # The hashed script pins the Robolectric version, the SDK levels and each file's checksum.
+        # Published builds do not use this cache; they download the same pinned files.
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-images-${{ hashFiles('ci/android_robolectric_images.py') }}
-      - name: Check the Robolectric images and download missing ones
+      - name: Check the Robolectric files and download missing ones
         if: ${{ needs.changes.outputs.docs_only != 'true' }}
         # Always runs, so the cache is complete even when Gradle reuses some test results.
         timeout-minutes: 10
@@ -344,6 +344,11 @@ jobs:
           path: ${{ runner.temp }}/ccache
           key: android-ccache-debug-${{ runner.os }}-${{ hashFiles('android/react-native/package-lock.json', 'android/react-native/scripts/apply-*.mjs', 'android/react-native/canonical/specs/**', 'android/app/src/main/jni/**', 'android/app/build.gradle.kts', 'android/build.gradle.kts', 'android/gradle/libs.versions.toml') }}
           restore-keys: android-ccache-debug-${{ runner.os }}-
+      - name: Download the Robolectric library that lint reads
+        if: ${{ needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.native_required != 'false' }}
+        # Maven Central refuses repeated downloads of it. See docs/android-ci.md.
+        timeout-minutes: 10
+        run: python3 ci/android_robolectric_images.py --library-only
       - name: Compile and lint both Debug editions
         if: ${{ needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.native_required != 'false' }}
         working-directory: android
@@ -457,6 +462,11 @@ jobs:
           path: ${{ runner.temp }}/ccache
           key: android-ccache-full-${{ runner.os }}-${{ hashFiles('android/react-native/package-lock.json', 'android/react-native/scripts/apply-*.mjs', 'android/react-native/canonical/specs/**', 'android/app/src/main/jni/**', 'android/app/build.gradle.kts', 'android/build.gradle.kts', 'android/gradle/libs.versions.toml') }}
           restore-keys: android-ccache-full-${{ runner.os }}-
+      - name: Download the Robolectric library that lint reads
+        if: ${{ needs.changes.outputs.full_build != 'false' }}
+        # Maven Central refuses repeated downloads of it. See docs/android-ci.md.
+        timeout-minutes: 10
+        run: python3 ci/android_robolectric_images.py --library-only
       - name: Verify and build
         if: ${{ needs.changes.outputs.full_build != 'false' }}
         env:

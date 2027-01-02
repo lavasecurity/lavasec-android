@@ -18,7 +18,7 @@
       "packageName": "com.lavasec.app"
     }
   },
-  "exportTreeSha256": "7a2c9488a78d3ad019c594282a23f1f6ce81b50b963f48d6ba55b9e72a19e876",
+  "exportTreeSha256": "ca0b90d8574a7fc932f31db5a0de1d111e4788ffb61d8a3b8483918b831bb4d4",
   "files": [
     {
       "bytes": 258,
@@ -51,10 +51,10 @@
       "sha256": "d1e83ed17706b73209fb9b97a17c573bd663ed749b0de698db55ac3291a70b60"
     },
     {
-      "bytes": 38547,
+      "bytes": 39193,
       "mode": "100644",
       "path": ".github/workflows/android.yml",
-      "sha256": "a9c19b73e24df368a8c33e86445f82fe0cac3f04a276ad75d557ca3dcdf16fcf"
+      "sha256": "87604282ae90161ed49a1b95c7026bbad567d577a929c8dbb7460136a71d4875"
     },
     {
       "bytes": 2774,
@@ -597,10 +597,10 @@
       "sha256": "e399631d61bbb4d4a09b8ca8de5e9a981733e34d53acd4e353be2383e6421c6c"
     },
     {
-      "bytes": 151831,
+      "bytes": 152032,
       "mode": "100644",
       "path": "android/app/src/androidTest/kotlin/com/lavasec/app/reactnative/LavaReactComponentMatrixTest.kt",
-      "sha256": "22aebcd1063e9ea29d9f8884f3b16c0bf01ad08e3effd654a070742232e60f4e"
+      "sha256": "40ff2b508e56d8db3bdba7e1e90c173bcf7e5d69a6c93b1e3f0275076e94de68"
     },
     {
       "bytes": 13982,
@@ -2721,10 +2721,10 @@
       "sha256": "dc15db240c231afc8468a71838371c14de36d157053d34c5c604a244f70c9239"
     },
     {
-      "bytes": 1159,
+      "bytes": 1614,
       "mode": "100644",
       "path": "android/app/src/main/kotlin/com/lavasec/app/reactnative/NativeCommandAdmission.kt",
-      "sha256": "ed8d7d4377b28605dc2269350d4df9909b9890055e6d242892852f6ac1fdb113"
+      "sha256": "2619ba612c647cb9d17de4e6aa2730170ac4e6ca021e1b8cf2da19e4bbf42144"
     },
     {
       "bytes": 3222,
@@ -4689,10 +4689,10 @@
       "sha256": "78d0b067e5c3539529f1cee936979d5994c7a71e241b70586436cef7a937c08d"
     },
     {
-      "bytes": 4933,
+      "bytes": 6659,
       "mode": "100644",
       "path": "android/app/src/test/kotlin/com/lavasec/app/reactnative/NativeCommandAdmissionTest.kt",
-      "sha256": "94047d552b5b79cc1f2aaa2900035fbda1304b3d02d8d45e4bcc0490ce10810a"
+      "sha256": "e3804b515865b806b162898094b23abd1d62abc7a4da742c709a22fbe7c6f50e"
     },
     {
       "bytes": 12518,
@@ -12339,10 +12339,10 @@
       "sha256": "8ade23ff4f8b0778ed6c10c475e9ab8274383bea288c4808c767c36da6f66cb5"
     },
     {
-      "bytes": 4393,
+      "bytes": 6926,
       "mode": "100644",
       "path": "ci/android_robolectric_images.py",
-      "sha256": "87d8824b2fd55a9f9137d10955a2f8e4285784a4470cac50644ee2539ab2bfee"
+      "sha256": "e62be06218399bdd14d630e9cfd945552914a9c019066da28a6b22f9db48b3f9"
     },
     {
       "bytes": 41566,
@@ -12537,10 +12537,10 @@
       "sha256": "824a0a61d9ee33950ecab7190029bb617f2c7d3b1e9adff03408f530c0885910"
     },
     {
-      "bytes": 6030,
+      "bytes": 8527,
       "mode": "100644",
       "path": "ci/test_android_robolectric_images.py",
-      "sha256": "54cdadc63a7ef459d84ae8a6e60a7065997bed4bb94f80cd16212c82850a22bd"
+      "sha256": "86b6107333243cdded7c0ce87d23c06263a60b76470599b8588540359510bcd0"
     },
     {
       "bytes": 23026,
@@ -12549,10 +12549,10 @@
       "sha256": "0002f3278a3ab362254a5bd14ddfeb1a8a0d319d817d2767050af3a6255dc334"
     },
     {
-      "bytes": 135529,
+      "bytes": 135826,
       "mode": "100644",
       "path": "ci/test_android_workflow.py",
-      "sha256": "9699f1af336d41da1bf9e0f2e60b6ea9d1f94671e869e1269573be321c4c1cc6"
+      "sha256": "0435eb470693cda89abcbe111638b882e54b3821ef5b28e4b3792c7a5a80a1c2"
     },
     {
       "bytes": 3767,
@@ -12675,10 +12675,10 @@
       "sha256": "f23b668256d6ebd51059a92376e869bed15ef713e364bb8968b98fbc689e73ed"
     },
     {
-      "bytes": 7105,
+      "bytes": 7603,
       "mode": "100644",
       "path": "docs/android-ci.md",
-      "sha256": "1524409332d70d9f316217a059edae7cce760851c42a59af82f2cff3adbfa5e4"
+      "sha256": "d7b867b759009df84603fe944c25b9f9d43453f18761cf9781651248877a0cd2"
     },
     {
       "bytes": 9398,
@@ -12741,10 +12741,10 @@
       "sha256": "3cbef1c03307de99331e235bcb89bf66438c3bd485cd06b1fac0823178adf91d"
     },
     {
-      "bytes": 19419,
+      "bytes": 19606,
       "mode": "100644",
       "path": "docs/parity/shared-react-native.md",
-      "sha256": "32ef1cbf38bf5304a70c49ea51642c4840d67819e9f3c297ffc965705a096490"
+      "sha256": "c97a5d313564a4e6093003b38d3ab89631dc189d6e783149a3ad1850f0fef138"
     },
     {
       "bytes": 5679,
@@ -12904,7 +12904,7 @@
     }
   ],
   "generatedBy": "manual-reviewed-android-public-promotion/v1",
-  "internalSourceSha": "9b214c2b0f2aa22ef6bc03699f72282cc1c04f50",
+  "internalSourceSha": "90b753a9eb39305d2efc292225ad8528d48f2bb6",
   "schemaVersion": 2,
   "version": "2.3.1"
 }
