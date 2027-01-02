@@ -18,7 +18,7 @@
       "packageName": "com.lavasec.app"
     }
   },
-  "exportTreeSha256": "7a2c9488a78d3ad019c594282a23f1f6ce81b50b963f48d6ba55b9e72a19e876",
+  "exportTreeSha256": "d7a92096959f7f8cdf6c6021609c6e99e70cebcb9db1315037883a1e0877b65f",
   "files": [
     {
       "bytes": 258,
@@ -597,10 +597,10 @@
       "sha256": "e399631d61bbb4d4a09b8ca8de5e9a981733e34d53acd4e353be2383e6421c6c"
     },
     {
-      "bytes": 151831,
+      "bytes": 152032,
       "mode": "100644",
       "path": "android/app/src/androidTest/kotlin/com/lavasec/app/reactnative/LavaReactComponentMatrixTest.kt",
-      "sha256": "22aebcd1063e9ea29d9f8884f3b16c0bf01ad08e3effd654a070742232e60f4e"
+      "sha256": "40ff2b508e56d8db3bdba7e1e90c173bcf7e5d69a6c93b1e3f0275076e94de68"
     },
     {
       "bytes": 13982,
@@ -2721,10 +2721,10 @@
       "sha256": "dc15db240c231afc8468a71838371c14de36d157053d34c5c604a244f70c9239"
     },
     {
-      "bytes": 1159,
+      "bytes": 1614,
       "mode": "100644",
       "path": "android/app/src/main/kotlin/com/lavasec/app/reactnative/NativeCommandAdmission.kt",
-      "sha256": "ed8d7d4377b28605dc2269350d4df9909b9890055e6d242892852f6ac1fdb113"
+      "sha256": "2619ba612c647cb9d17de4e6aa2730170ac4e6ca021e1b8cf2da19e4bbf42144"
     },
     {
       "bytes": 3222,
@@ -4689,10 +4689,10 @@
       "sha256": "78d0b067e5c3539529f1cee936979d5994c7a71e241b70586436cef7a937c08d"
     },
     {
-      "bytes": 4933,
+      "bytes": 6659,
       "mode": "100644",
       "path": "android/app/src/test/kotlin/com/lavasec/app/reactnative/NativeCommandAdmissionTest.kt",
-      "sha256": "94047d552b5b79cc1f2aaa2900035fbda1304b3d02d8d45e4bcc0490ce10810a"
+      "sha256": "e3804b515865b806b162898094b23abd1d62abc7a4da742c709a22fbe7c6f50e"
     },
     {
       "bytes": 12518,
@@ -12741,10 +12741,10 @@
       "sha256": "3cbef1c03307de99331e235bcb89bf66438c3bd485cd06b1fac0823178adf91d"
     },
     {
-      "bytes": 19419,
+      "bytes": 19606,
       "mode": "100644",
       "path": "docs/parity/shared-react-native.md",
-      "sha256": "32ef1cbf38bf5304a70c49ea51642c4840d67819e9f3c297ffc965705a096490"
+      "sha256": "c97a5d313564a4e6093003b38d3ab89631dc189d6e783149a3ad1850f0fef138"
     },
     {
       "bytes": 5679,
@@ -12904,7 +12904,7 @@
     }
   ],
   "generatedBy": "manual-reviewed-android-public-promotion/v1",
-  "internalSourceSha": "9b214c2b0f2aa22ef6bc03699f72282cc1c04f50",
+  "internalSourceSha": "4e5304d40d20af09a5fe2f2417ad5ee87c48595f",
   "schemaVersion": 2,
   "version": "2.3.1"
 }
