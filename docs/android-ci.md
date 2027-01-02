@@ -44,7 +44,7 @@ App compile and Android build reuse two caches:
 - **C++ objects:** ccache, which compares each file, flag and compiler.
 
 Release, F-Droid and tag builds use neither cache. Android Unit Tests has its own cache
-for [Robolectric images](#android-images-for-robolectric-tests).
+for [Robolectric's files](#large-files-for-robolectric-tests).
 
 Draft PRs do not occupy build runners. Marking ready, changing `full-build`, or
 converting back to draft refreshes checks and cancels obsolete PR work. Main
@@ -67,24 +67,30 @@ A docs/JS scope receipt is not fresh native or device qualification. Device and
 optimized-startup evidence remain tied to the exact built source and APK. Source
 publication does not claim store approval or F-Droid admission.
 
-## Android images for Robolectric tests
+## Large files for Robolectric tests
 
 Robolectric runs unit tests on Android system images, about 750 MB for the five SDK
-levels in use. It downloads a missing image during the test and does not retry, so one
-refused download from Maven Central used to fail whole test classes.
-`ci/android_robolectric_images.py` now fetches the images before the tests start:
+levels in use. It also depends on `nativeruntime-dist-compat`, a 165 MB library that Gradle
+needs for unit tests and for lint. Maven Central limits how often one address may download
+each of these files, and CI runners share their addresses. Neither Robolectric nor Gradle
+recovers from a refused download, so one used to fail the whole job.
+`ci/android_robolectric_images.py` now fetches the files before Gradle starts:
 
 - It tries Maven Central, then Google's mirror of it, in up to four rounds over about
-  three minutes. If an image is still missing, the job stops before any test runs.
+  three minutes. If a file is still missing, the job stops before Gradle starts.
 - It accepts only files that match the SHA-512 checksums in the script, whether they
   come from a download or a cache.
+- On CI it also tells Gradle to take this one library from those files. Otherwise Gradle
+  asks Maven Central about the library even when it already has the same file.
 
-Android Unit Tests keeps the images in a cache. Its key changes with the script, which
+Jobs that only run lint pass `--library-only` and skip the images.
+
+Android Unit Tests keeps the files in a cache. Its key changes with the script, which
 names the Robolectric version, the SDK levels and the checksums. An empty cache only
-means that the job downloads the images.
+means that the job downloads the files.
 
 Release and tag builds run the same script without the cache, so their test inputs never
-come from another run. F-Droid builds run no unit tests and need no images.
+come from another run. F-Droid builds need none of these files.
 
 ## Dependency updates
 
@@ -98,9 +104,10 @@ public `main` has the new versions.
 - **`compileSdk` and `targetSdk` are separate.** Compose 1.13 needs `compileSdk` 37.1. The
   React Native libraries take a whole number, so they use 37.0 and builds install both.
   The app and the library tests still target 36.
-- **Robolectric moves together with its images.** Repo Checks fails until
-  `ci/android_robolectric_images.py` names the new version, and the images and checksums
-  for it. It also fails when a test uses an SDK level that the script does not list.
+- **Robolectric moves together with its images and its library.** Repo Checks fails until
+  `ci/android_robolectric_images.py` names the new version. Update the images, the
+  library and the checksums with it. Repo Checks also fails when a test uses an SDK level
+  that the script does not list, and Gradle fails when the library version is wrong.
 - **`setup-gradle` uses `cache-provider: basic`,** its open-source cache. The default
   loads a closed-source component under separate terms.
 

@@ -18,7 +18,7 @@
       "packageName": "com.lavasec.app"
     }
   },
-  "exportTreeSha256": "d7a92096959f7f8cdf6c6021609c6e99e70cebcb9db1315037883a1e0877b65f",
+  "exportTreeSha256": "ca0b90d8574a7fc932f31db5a0de1d111e4788ffb61d8a3b8483918b831bb4d4",
   "files": [
     {
       "bytes": 258,
@@ -51,10 +51,10 @@
       "sha256": "d1e83ed17706b73209fb9b97a17c573bd663ed749b0de698db55ac3291a70b60"
     },
     {
-      "bytes": 38547,
+      "bytes": 39193,
       "mode": "100644",
       "path": ".github/workflows/android.yml",
-      "sha256": "a9c19b73e24df368a8c33e86445f82fe0cac3f04a276ad75d557ca3dcdf16fcf"
+      "sha256": "87604282ae90161ed49a1b95c7026bbad567d577a929c8dbb7460136a71d4875"
     },
     {
       "bytes": 2774,
@@ -12339,10 +12339,10 @@
       "sha256": "8ade23ff4f8b0778ed6c10c475e9ab8274383bea288c4808c767c36da6f66cb5"
     },
     {
-      "bytes": 4393,
+      "bytes": 6926,
       "mode": "100644",
       "path": "ci/android_robolectric_images.py",
-      "sha256": "87d8824b2fd55a9f9137d10955a2f8e4285784a4470cac50644ee2539ab2bfee"
+      "sha256": "e62be06218399bdd14d630e9cfd945552914a9c019066da28a6b22f9db48b3f9"
     },
     {
       "bytes": 41566,
@@ -12537,10 +12537,10 @@
       "sha256": "824a0a61d9ee33950ecab7190029bb617f2c7d3b1e9adff03408f530c0885910"
     },
     {
-      "bytes": 6030,
+      "bytes": 8527,
       "mode": "100644",
       "path": "ci/test_android_robolectric_images.py",
-      "sha256": "54cdadc63a7ef459d84ae8a6e60a7065997bed4bb94f80cd16212c82850a22bd"
+      "sha256": "86b6107333243cdded7c0ce87d23c06263a60b76470599b8588540359510bcd0"
     },
     {
       "bytes": 23026,
@@ -12549,10 +12549,10 @@
       "sha256": "0002f3278a3ab362254a5bd14ddfeb1a8a0d319d817d2767050af3a6255dc334"
     },
     {
-      "bytes": 135529,
+      "bytes": 135826,
       "mode": "100644",
       "path": "ci/test_android_workflow.py",
-      "sha256": "9699f1af336d41da1bf9e0f2e60b6ea9d1f94671e869e1269573be321c4c1cc6"
+      "sha256": "0435eb470693cda89abcbe111638b882e54b3821ef5b28e4b3792c7a5a80a1c2"
     },
     {
       "bytes": 3767,
@@ -12675,10 +12675,10 @@
       "sha256": "f23b668256d6ebd51059a92376e869bed15ef713e364bb8968b98fbc689e73ed"
     },
     {
-      "bytes": 7105,
+      "bytes": 7603,
       "mode": "100644",
       "path": "docs/android-ci.md",
-      "sha256": "1524409332d70d9f316217a059edae7cce760851c42a59af82f2cff3adbfa5e4"
+      "sha256": "d7b867b759009df84603fe944c25b9f9d43453f18761cf9781651248877a0cd2"
     },
     {
       "bytes": 9398,
@@ -12904,7 +12904,7 @@
     }
   ],
   "generatedBy": "manual-reviewed-android-public-promotion/v1",
-  "internalSourceSha": "4e5304d40d20af09a5fe2f2417ad5ee87c48595f",
+  "internalSourceSha": "90b753a9eb39305d2efc292225ad8528d48f2bb6",
   "schemaVersion": 2,
   "version": "2.3.1"
 }

@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""Put the Android images that Robolectric tests run on where Robolectric looks for them.
+"""Put the large files that Robolectric tests need where Robolectric and Gradle look for them.
 
-Robolectric downloads a missing image during the test and does not retry, so one HTTP 429 from
-Maven Central fails every test class that needs the image. This script fetches the images before
-the tests, with retries and a mirror, and accepts only the pinned bytes. It checks images restored
-from a CI cache the same way.
+Maven Central limits how often one address may download each of them, and CI runners share their
+addresses. Neither Robolectric, which needs an Android image for each SDK level, nor Gradle, which
+needs the native library, recovers from that HTTP 429. This script fetches the files before the
+tests, with retries and a mirror, and accepts only the pinned bytes. It checks files restored from
+a CI cache the same way. Lint needs only the library: pass --library-only.
 """
 from __future__ import annotations
 
 import hashlib
 import http.client
+import os
 import shutil
 import sys
 import time
@@ -36,6 +38,30 @@ IMAGES = {
          "320d9c079fd6ce64a61587d31aad44c76c26c9684b47f1b3287db24f0e0cbfe9"
          "2da5e92f429baf051e224af8ddcddec50adc96c8a73f8fe007c25bb5d21feafe"),
 }
+# The native library that this Robolectric version depends on, and its checksums by file extension.
+LIBRARY = "nativeruntime-dist-compat"
+LIBRARY_VERSION = "1.0.20"
+LIBRARY_FILES = {
+    "jar": "e2d46c24045f347ccd5d32bd1e70ca69eadfde922b0b3557e21467ff9de47b98"
+           "fb66879763bcc9fecef7ab445f5e2908687ea567aeae8a44a9472d577f1249c6",
+    "pom": "f411cfcebc7bbebac2597ad5c240599a2675ad8428f578fcfb338fa836aa2614"
+           "11a600b5916cb983571d7bde2fa9fdc2ae9719494695c58b8d62007886556e38",
+}
+# Gradle asks Maven Central about a file even when it finds the same one in ~/.m2, and that request
+# is refused too. So Gradle must take this one library from the files fetched here, and only there.
+INIT_SCRIPT = """\
+// Written by ci/android_robolectric_images.py. See docs/android-ci.md.
+beforeSettings { settings ->
+    settings.dependencyResolutionManagement {
+        repositories {
+            exclusiveContent {
+                forRepository { maven { name = 'pinnedRobolectric'; url = uri('%s') } }
+                filter { includeModule('org.robolectric', '%s') }
+            }
+        }
+    }
+}
+"""
 # Maven Central first, then Google's mirror of it. The checksums make the two equivalent.
 SOURCES = (
     "https://repo1.maven.org/maven2",
@@ -48,22 +74,31 @@ def jar_path(version: str) -> str:
     return f"org/robolectric/android-all-instrumented/{version}/android-all-instrumented-{version}.jar"
 
 
-def matches(jar: Path, sha512: str) -> bool:
-    if not jar.is_file():
+def pinned_files(library_only: bool = False) -> dict[str, tuple[str, str]]:
+    """Name each file, with its path in a Maven repository and its checksum."""
+    library = f"org/robolectric/{LIBRARY}/{LIBRARY_VERSION}/{LIBRARY}-{LIBRARY_VERSION}"
+    pinned = {f"{LIBRARY}.{kind}": (f"{library}.{kind}", sha512) for kind, sha512 in LIBRARY_FILES.items()}
+    if not library_only:
+        pinned |= {f"SDK {sdk}": (jar_path(version), sha512) for sdk, (version, sha512) in IMAGES.items()}
+    return pinned
+
+
+def matches(path: Path, sha512: str) -> bool:
+    if not path.is_file():
         return False
-    with jar.open("rb") as stream:
+    with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha512").hexdigest() == sha512
 
 
-def download(url: str, jar: Path, sha512: str) -> bool:
-    jar.parent.mkdir(parents=True, exist_ok=True)
-    partial = jar.with_name(jar.name + ".partial")
+def download(url: str, target: Path, sha512: str) -> bool:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    partial = target.with_name(target.name + ".partial")
     try:
         with urllib.request.urlopen(url, timeout=30) as response, partial.open("wb") as stream:
             shutil.copyfileobj(response, stream, 1 << 20)
         if not matches(partial, sha512):
             raise ValueError("the checksum does not match")
-        partial.replace(jar)
+        partial.replace(target)
     except (OSError, ValueError, http.client.HTTPException) as error:
         partial.unlink(missing_ok=True)
         print(f"Could not download {url}: {error}", flush=True)
@@ -72,38 +107,49 @@ def download(url: str, jar: Path, sha512: str) -> bool:
     return True
 
 
-def fetch(repository: Path, sources: tuple[str, ...] = SOURCES, waits: tuple[int, ...] = WAITS) -> list[int]:
-    """Return the SDK levels whose image is still missing."""
+def fetch(repository: Path, pinned: dict[str, tuple[str, str]], sources: tuple[str, ...] = SOURCES,
+          waits: tuple[int, ...] = WAITS) -> list[str]:
+    """Return the names of the files that are still missing."""
     missing = []
-    for sdk, (version, sha512) in IMAGES.items():
-        jar = repository / jar_path(version)
-        if matches(jar, sha512):
-            print(f"SDK {sdk}: already present", flush=True)
+    for name, (path, sha512) in pinned.items():
+        if matches(repository / path, sha512):
+            print(f"{name}: already present", flush=True)
         else:
-            jar.unlink(missing_ok=True)  # Robolectric would use any file it finds there.
-            missing.append(sdk)
+            (repository / path).unlink(missing_ok=True)  # Any file found there would be used.
+            missing.append(name)
     for wait in waits:
         if not missing:
             break
         if wait:
             print(f"Trying again in {wait} seconds", flush=True)
             time.sleep(wait)
-        for sdk in list(missing):
-            version, sha512 = IMAGES[sdk]
-            jar = repository / jar_path(version)
-            if any(download(f"{source}/{jar_path(version)}", jar, sha512) for source in sources):
-                missing.remove(sdk)
+        for name in list(missing):
+            path, sha512 = pinned[name]
+            if any(download(f"{source}/{path}", repository / path, sha512) for source in sources):
+                missing.remove(name)
     return missing
 
 
-def main() -> int:
-    missing = fetch(Path.home() / ".m2" / "repository")
+def use_fetched_library(repository: Path, gradle_home: Path) -> None:
+    script = gradle_home / "init.d" / "robolectric-library.init.gradle"
+    script.parent.mkdir(parents=True, exist_ok=True)
+    script.write_text(INIT_SCRIPT % (repository.as_uri(), LIBRARY), encoding="utf-8")
+
+
+def main(arguments: list[str]) -> int:
+    if arguments not in ([], ["--library-only"]):
+        print("usage: android_robolectric_images.py [--library-only]", file=sys.stderr)
+        return 2
+    repository = Path.home() / ".m2" / "repository"
+    missing = fetch(repository, pinned_files(library_only=bool(arguments)))
     if missing:
-        levels = ", ".join(map(str, missing))
-        print(f"::error::Could not download the Robolectric images for SDK {levels}. No test ran.")
+        print(f"::error::Could not download these Robolectric files: {', '.join(missing)}. Gradle did not start.")
         return 1
+    # On a developer's computer the setting would stay behind and reach every other Gradle project.
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        use_fetched_library(repository, Path(os.environ.get("GRADLE_USER_HOME") or Path.home() / ".gradle"))
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))
